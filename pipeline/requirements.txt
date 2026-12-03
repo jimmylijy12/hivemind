@@ -1,0 +1,6 @@
+feedparser==6.0.12
+requests==2.34.2
+python-dotenv==1.2.2
+openai==2.44.0
+supabase==2.31.0
+Pillow==12.2.0

@@ -1,0 +1,71 @@
+export type Category =
+  | 'politics'
+  | 'tech'
+  | 'ai'
+  | 'space'
+  | 'crypto'
+  | 'finance'
+  | 'war'
+  | 'sports';
+
+export type PredictionType = 'prediction' | 'versus' | 'opinion';
+
+export interface NewsCard {
+  id: string;
+  category: Category;
+  headline: string;
+  body: string;
+  image_url: string | null;
+  source_name: string;
+  source_url: string;
+  published_at: string;
+}
+
+export interface Prediction {
+  id: string;
+  news_card_id: string;
+  type: PredictionType;
+  question: string;
+  option_a: string;
+  option_b: string;
+  resolution_criteria: string;
+  resolution_source_url: string;
+  resolves_at: string;
+  status: string;
+}
+
+export interface SponsoredCard {
+  id: string;
+  headline: string;
+  body: string;
+  image_url: string | null;
+  source_name: string;
+  cta_label: string;
+  cta_url: string;
+}
+
+export interface UserResponse {
+  user_id: string;
+  prediction_id: string;
+  choice: 'a' | 'b';
+  created_at: string;
+}
+
+export interface Profile {
+  user_id: string;
+  daily_card_count: number;
+  is_subscribed: boolean;
+  last_reset_at: string | null;
+  onboarding_complete: boolean;
+}
+
+export interface UserInterest {
+  user_id: string;
+  category: Category;
+  weight: number;
+}
+
+export type FeedCard =
+  | { type: 'news'; data: NewsCard }
+  | { type: 'combined'; data: { news: NewsCard; prediction: Prediction & { news_card: NewsCard } } }
+  | { type: 'sponsored'; data: SponsoredCard };

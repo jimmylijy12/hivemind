@@ -1,0 +1,6 @@
+ios/Pods
+android/.gradle
+android/build
+.git
+landing
+*.md

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy | HiveMind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --bg: #FAFAFE; --border: rgba(0,0,0,0.07); --text: #0D0D14; --muted: #6B6B80; --accent: #6B3FF6; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', -apple-system, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 40px; height: 64px;
+      background: rgba(255,255,255,0.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      font-size: 18px; font-weight: 900; letter-spacing: -.5px; text-decoration: none;
+      background: linear-gradient(135deg,#6B3FF6,#3B82F6);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .nav-links { display: flex; gap: 24px; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: color .2s; }
+    nav a:hover { color: var(--text); }
+    .content { max-width: 720px; margin: 0 auto; padding: 80px 24px 100px; }
+    .content h1 { font-size: 36px; font-weight: 900; letter-spacing: -1px; margin-bottom: 6px; }
+    .updated { color: var(--muted); font-size: 13px; margin-bottom: 32px; }
+    .content > p { color: var(--muted); font-size: 15px; line-height: 1.75; margin-bottom: 32px; }
+    h2 { font-size: 16px; font-weight: 700; margin-top: 36px; margin-bottom: 10px; }
+    p, li { font-size: 14px; color: var(--muted); line-height: 1.8; }
+    ul { padding-left: 18px; margin-top: 6px; }
+    li { margin-bottom: 7px; }
+    a.inline { color: var(--accent); }
+    footer { border-top: 1px solid var(--border); padding: 28px 24px; text-align: center; color: var(--muted); font-size: 13px; }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+    footer .sep { margin: 0 8px; opacity: .4; }
+    @media (max-width: 600px) { nav { padding: 0 20px; } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">HiveMind</a>
+  <div class="nav-links">
+    <a href="privacy.html" style="color: #0D0D14; font-weight: 600;">Privacy Policy</a>
+    <a href="terms.html">Terms of Use</a>
+  </div>
+</nav>
+
+<div class="content">
+  <h1>Privacy Policy</h1>
+  <p class="updated">Last updated: June 2026</p>
+
+  <p>HiveMind ("we", "our", or "us") is committed to protecting your privacy. This policy explains what information we collect, how we use it, and your rights as a user of the HiveMind mobile application.</p>
+
+  <h2>1. Information We Collect</h2>
+  <ul>
+    <li><strong>Account information:</strong> When you sign up, we collect your name, email address, and username via Clerk, our authentication provider.</li>
+    <li><strong>Usage data:</strong> Cards you have read, categories you follow, predictions you vote on, comments you post, and your daily card count.</li>
+    <li><strong>Advertising:</strong> We serve non-personalised ads via Google AdMob. We do not use your device advertising identifier (IDFA) and do not track you across apps or websites.</li>
+    <li><strong>Subscription data:</strong> If you subscribe to HiveMind Premium, payment is handled entirely by Apple or Google. We do not store your payment card details.</li>
+    <li><strong>Device information:</strong> Basic device and operating system information used to provide a consistent app experience.</li>
+  </ul>
+
+  <h2>2. How We Use Your Information</h2>
+  <ul>
+    <li>To provide, personalise, and improve the HiveMind feed</li>
+    <li>To record your votes and show aggregated prediction results to the community</li>
+    <li>To manage your account, streak, and subscription status</li>
+    <li>To serve non-personalised advertisements to free-plan users</li>
+    <li>To analyse usage patterns and improve the app experience</li>
+    <li>To communicate service updates or changes to this policy</li>
+  </ul>
+
+  <h2>3. Third-Party Services</h2>
+  <p>We use the following third-party services, each governed by their own privacy policies:</p>
+  <ul>
+    <li><strong>Clerk:</strong> authentication and user identity management</li>
+    <li><strong>Supabase:</strong> database and backend infrastructure</li>
+    <li><strong>Google AdMob:</strong> non-personalised advertising (free plan users only)</li>
+    <li><strong>RevenueCat:</strong> subscription lifecycle management</li>
+    <li><strong>Apple / Google:</strong> payment processing for in-app purchases</li>
+  </ul>
+
+  <h2>4. Advertising</h2>
+  <p>Free plan users see non-personalised ads served by Google AdMob. We do not request or use your device advertising identifier. Ad content is determined by contextual signals only, not your personal profile. Premium subscribers see no ads.</p>
+
+  <h2>5. Data Sharing</h2>
+  <p>We do not sell your personal data. We share data only with the third-party service providers listed above, and only to the extent necessary to deliver the app's functionality.</p>
+
+  <h2>6. Data Retention</h2>
+  <p>We retain your account data for as long as your account remains active. Prediction votes and card history may be retained in anonymised, aggregated form after account deletion. You may request full deletion of your account and associated data at any time by contacting us.</p>
+
+  <h2>7. Your Rights</h2>
+  <ul>
+    <li>Request access to the personal data we hold about you</li>
+    <li>Request correction or deletion of your personal data</li>
+    <li>Cancel your subscription at any time via App Store or Google Play account settings</li>
+    <li>Opt out of interest-based advertising via your device settings</li>
+  </ul>
+
+  <h2>8. Children's Privacy</h2>
+  <p>HiveMind is not directed at children under the age of 13. We do not knowingly collect personal data from children under 13. If you believe we have inadvertently collected such information, please contact us immediately and we will delete it.</p>
+
+  <h2>9. International Users</h2>
+  <p>HiveMind is operated from Singapore. If you access the app from outside Singapore, your data may be transferred to and processed in Singapore or other jurisdictions. By using the app, you consent to this transfer.</p>
+
+  <h2>10. Changes to This Policy</h2>
+  <p>We may update this Privacy Policy from time to time. We will notify you of significant changes via an in-app notice. Continued use of the app after changes are posted constitutes your acceptance of the updated policy.</p>
+
+  <h2>11. Contact Us</h2>
+  <p>For privacy questions, data access requests, or account deletion requests, please contact:<br />
+  <a href="mailto:jimmylijy12@gmail.com" class="inline">jimmylijy12@gmail.com</a></p>
+</div>
+
+<footer>
+  <p>
+    © 2026 HiveMind. All rights reserved.
+    <span class="sep">·</span>
+    <a href="index.html">Home</a>
+    <span class="sep">·</span>
+    <a href="terms.html">Terms of Use</a>
+    <span class="sep">·</span>
+    <a href="mailto:jimmylijy12@gmail.com">Contact</a>
+  </p>
+</footer>
+
+</body>
+</html>
