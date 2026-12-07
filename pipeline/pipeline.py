@@ -53,11 +53,6 @@ MIN_IMAGE_SIZE = (300, 200)  # smaller og:images are usually logos/placeholders
 # VentureBeat (stale + 429).
 SOURCES = {
     "politics": [
-        # Right-leaning outlets, so "coverage from different sides" isn't one-sided.
-        "https://moxie.foxnews.com/google-publisher/politics.xml",
-        "https://nypost.com/news/feed/",
-        "https://www.washingtonexaminer.com/feed",
-        "https://thedispatch.com/feed/",
         "https://feeds.bbci.co.uk/news/rss.xml",
         "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
         "https://www.theguardian.com/world/rss",
@@ -162,28 +157,6 @@ VALID_CATEGORIES = set(CATEGORIES)
 PREDICTION_CATEGORIES = set(CATEGORIES)
 PREDICTION_TYPES = ["versus", "prediction", "opinion"]
 
-# Approximate political lean of each outlet's news coverage, from public media-bias ratings
-# (AllSides / Ad Fontes). Used for the "coverage from different sides" bar. Outlets not
-# listed (trade, science, sports press) are stored as "center". Edit freely.
-SOURCE_LEAN = {
-    "theguardian.com": "left", "nytimes.com": "left", "npr.org": "left", "politico.com": "left",
-    "pbs.org": "left", "aljazeera.com": "left", "theverge.com": "left", "wired.com": "left",
-    "grist.org": "left", "insideclimatenews.org": "left", "theatlantic.com": "left",
-    "bbc.co.uk": "center", "bbc.com": "center", "axios.com": "center", "thehill.com": "center",
-    "bloomberg.com": "center", "cnbc.com": "center", "marketwatch.com": "center",
-    "news.sky.com": "center", "france24.com": "center", "channelnewsasia.com": "center",
-    "straitstimes.com": "center", "news.un.org": "center", "reuters.com": "center",
-    "foxnews.com": "right", "nypost.com": "right", "washingtonexaminer.com": "right",
-    "thedispatch.com": "right", "nationalreview.com": "right", "wsj.com": "right",
-}
-
-
-def source_lean(link):
-    host = urlsplit(link).netloc.lower().removeprefix("www.")
-    for domain, lean in SOURCE_LEAN.items():
-        if host == domain or host.endswith("." + domain):
-            return lean
-    return "center"
 
 STOPWORDS = {
     "the", "a", "an", "in", "on", "at", "to", "for", "of", "and", "or", "is", "are", "was",
@@ -761,28 +734,6 @@ def is_duplicate_story(headline, recent):
     return None
 
 
-_sources_table_ok = True
-
-
-def record_source(card_id, link):
-    """Note that an outlet covered this story (story_sources table). A duplicate from another
-    outlet is no longer thrown away: it becomes part of the story's coverage."""
-    global _sources_table_ok
-    if not _sources_table_ok or not card_id or DRY_RUN:
-        return
-    host = urlsplit(link).netloc.lower().removeprefix("www.")
-    try:
-        supabase.table("story_sources").upsert(
-            {"news_card_id": card_id, "source_name": host, "source_url": link, "lean": source_lean(link)},
-            on_conflict="news_card_id,source_name", ignore_duplicates=True,
-        ).execute()
-    except Exception as e:
-        if "story_sources" in str(e) or "PGRST205" in str(e):
-            _sources_table_ok = False
-            log("  Note: story_sources table missing; run the migration to enable coverage tracking")
-        else:
-            log(f"  Warning: could not record source: {e}")
-
 
 # ---------------------------------------------------------------------------
 # Main
@@ -820,8 +771,7 @@ def save_card(article, outcome, recent_headlines):
     # Cheap pre-check before spending time on images.
     dup_of = is_duplicate_story(headline, recent_headlines)
     if dup_of:
-        log(f"  Duplicate story (added as coverage): {headline}")
-        record_source(dup_of, article["link"])
+        log(f"  Skipping duplicate story: {headline}")
         mark_processed(article["link"])
         return "duplicate", None
 
@@ -841,13 +791,11 @@ def save_card(article, outcome, recent_headlines):
     with _card_lock:
         dup_of = is_duplicate_story(headline, recent_headlines)  # another worker may have just saved it
         if dup_of:
-            log(f"  Duplicate story (added as coverage): {headline}")
-            record_source(dup_of, article["link"])
+            log(f"  Skipping duplicate story: {headline}")
             mark_processed(article["link"])
             return "duplicate", None
         card = supabase_with_retry(lambda: supabase.table("news_cards").insert(card_data).execute())
         recent_headlines.append((headline_words(headline), card.data[0]["id"]))
-    record_source(card.data[0]["id"], article["link"])
 
     log(f"Saved card: {headline} {'🖼' if image_url else '(no image)'}")
     # The card exists now; mark the link even if the prediction step fails,
