@@ -5,3 +5,6 @@ venv/
 .venv/
 __pycache__/
 *service-account*.json
+.pipeline.lock
+*.backup-*.py
+*.zip
