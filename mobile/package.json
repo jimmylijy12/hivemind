@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@clerk/clerk-expo": "^2.19.31",
-    "@expo-google-fonts/dm-sans": "^0.4.2",
+    "@expo-google-fonts/newsreader": "^0.4.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-masked-view/masked-view": "^0.3.2",
     "@supabase/supabase-js": "^2.45.0",
@@ -27,8 +27,10 @@
     "expo-image-picker": "~17.0.11",
     "expo-linear-gradient": "~15.0.8",
     "expo-linking": "~8.0.12",
+    "expo-notifications": "~0.32.17",
     "expo-router": "~6.0.24",
     "expo-secure-store": "~15.0.8",
+    "expo-speech": "~14.0.8",
     "expo-status-bar": "~3.0.9",
     "expo-tracking-transparency": "~6.0.8",
     "expo-web-browser": "~15.0.11",
@@ -41,6 +43,7 @@
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
     "react-native-svg": "15.12.1",
+    "react-native-view-shot": "4.0.3",
     "react-native-worklets": "^0.8.0"
   },
   "devDependencies": {

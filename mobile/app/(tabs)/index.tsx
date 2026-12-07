@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Text, View, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, Animated } from 'react-native';
+import { Text, View, FlatList, StyleSheet, TouchableOpacity, ScrollView, Animated, RefreshControl } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { motion } from '../../constants/design';
 import { useTabEntranceAnimation } from './_layout';
 import { SlidersHorizontal } from 'lucide-react-native';
 import { useAuth } from '@clerk/clerk-expo';
@@ -10,17 +12,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getProfile, getInterests, incrementCardCount, recordCardSeen, getSeenCardIds, effectiveDailyCount } from '../../services/profile';
 import { fetchAndAssembleFeed } from '../../services/feed';
+import { prefetchEngagement } from '../../services/engagement';
+import { FREE_DAILY_LIMIT, isPremium, useRcPremium, loadCountedIds, markCounted, unmarkCounted, isCountedSync } from '../../services/dailyLimit';
 import { checkAndUpdateStreak, StreakData } from '../../services/streak';
 import { FeedCard, Profile, Category } from '../../types';
 import { useTheme } from '../../theme';
 import CombinedCard from '../../components/cards/CombinedCard';
 import NewsCard from '../../components/cards/NewsCard';
 import SponsoredCard from '../../components/cards/SponsoredCard';
+import NoticeCard from '../../components/cards/NoticeCard';
+import { catLabel } from '../../lib/format';
+import FeedSkeleton from '../../components/cards/FeedSkeleton';
 import PaywallModal from '../../components/PaywallModal';
 import CommentsSheet from '../../components/CommentsSheet';
 import StreakBanner from '../../components/StreakBanner';
+import { useIsFocused } from '@react-navigation/native';
+import { scheduleDailyNotifications } from '../../services/notifications';
 
-const FREE_DAILY_LIMIT = 10;
 const EMPTY_IMG = require('../../assets/empty-state.png');
 
 function seenKey(uid: string) { return `hivemind-seen-${uid}`; }
@@ -33,36 +41,23 @@ async function loadSeenIds(uid: string): Promise<Set<string>> {
   return new Set();
 }
 
+// Keep only the most recent ids: the list used to grow forever in AsyncStorage.
+const MAX_PERSISTED_SEEN = 2000;
+
 async function persistSeenIds(uid: string, ids: Set<string>) {
   try {
-    await AsyncStorage.setItem(seenKey(uid), JSON.stringify(Array.from(ids)));
+    const arr = Array.from(ids);
+    await AsyncStorage.setItem(seenKey(uid), JSON.stringify(arr.slice(-MAX_PERSISTED_SEEN)));
   } catch {}
 }
 
-function localDateStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function countedKey(uid: string) { return `hivemind-counted-${uid}`; }
-
-// Card IDs already counted toward the daily limit today, persisted across
-// sessions. Stored with the local date so it self-resets on a new day.
-async function loadCountedIds(uid: string): Promise<Set<string>> {
-  try {
-    const raw = await AsyncStorage.getItem(countedKey(uid));
-    if (raw) {
-      const parsed = JSON.parse(raw) as { date: string; ids: string[] };
-      if (parsed.date === localDateStr()) return new Set(parsed.ids);
-    }
-  } catch {}
-  return new Set();
-}
-
-async function persistCountedIds(uid: string, ids: Set<string>) {
-  try {
-    await AsyncStorage.setItem(countedKey(uid), JSON.stringify({ date: localDateStr(), ids: Array.from(ids) }));
-  } catch {}
+/** Warm the image cache for the next cards so they appear instantly on swipe. */
+function prefetchImages(batch: FeedCard[]) {
+  const urls = batch
+    .slice(0, 6)
+    .map((c) => (c.type === 'combined' ? c.data.news.image_url : c.type === 'news' ? c.data.image_url : null))
+    .filter((u): u is string => !!u);
+  if (urls.length) Image.prefetch(urls, 'memory-disk').catch(() => {});
 }
 
 export default function FeedScreen() {
@@ -75,12 +70,28 @@ export default function FeedScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isFetching, setIsFetching] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const rcPremium = useRcPremium();
+  const premium = rcPremium || !!profile?.is_subscribed;
+  const premiumRef = useRef(premium);
+  useEffect(() => {
+    premiumRef.current = premium;
+    // A purchase or restore unlocks the feed immediately, not on the next focus.
+    if (premium) {
+      paywallLockedRef.current = false;
+      setPaywallOpen(false);
+    }
+  }, [premium]);
 
-  // Strip sponsored slots for premium users so no blank full-height card appears
+  // Strip sponsored slots for premium users (also covers cards loaded before they upgraded)
   const displayCards = useMemo(() =>
-    profile?.is_subscribed ? cards.filter(c => c.type !== 'sponsored') : cards,
-  [cards, profile?.is_subscribed]);
+    premium ? cards.filter(c => c.type !== 'sponsored') : cards,
+  [cards, premium]);
   const [paywallOpen, setPaywallOpen] = useState(false);
+  // The paywall is an app-wide Modal; only show it while this tab is on screen.
+  const isFocused = useIsFocused();
   const [feedHeight, setFeedHeight] = useState(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | Category>('all');
@@ -92,8 +103,12 @@ export default function FeedScreen() {
   const feedTranslateAnim = useRef(new Animated.Value(0)).current;
   const tabEntranceX = useTabEntranceAnimation();
 
-  const pillX = useRef(new Animated.Value(0)).current;
-  const pillWidth = useRef(new Animated.Value(80)).current;
+  // Category pill: animated on the UI thread (it used to run a JS-driven spring on
+  // left/width, which stuttered while the next batch of cards was loading).
+  const pillX = useSharedValue(0);
+  const pillWidth = useSharedValue(0);
+  const pillStyle = useAnimatedStyle(() => ({ left: pillX.value, width: pillWidth.value }));
+  const tabsScrollRef = useRef<ScrollView>(null);
   const tabLayouts = useRef<{ x: number; width: number }[]>([]);
   const isPillAnimating = useRef(false);
 
@@ -109,14 +124,13 @@ export default function FeedScreen() {
   const paywallLockedRef = useRef(false);
   const paywallCardIndexRef = useRef(0);
   const currentCardIndexRef = useRef(0);
-  // Card IDs already counted toward the daily limit this session. Prevents
-  // re-viewing a card (scrolling back up, switching tabs and returning) from
-  // decrementing the free allowance again — only genuinely new cards count.
-  const countedIds = useRef<Set<string>>(new Set());
   // Last index the user is allowed to rest on while the paywall is locked —
   // used to bounce them back only when they try to advance to an unseen card.
   const lastSeenIndexRef = useRef(0);
   useEffect(() => { cardsRef.current = cards; }, [cards]);
+  // FlatList indices refer to displayCards (sponsored filtered for premium users).
+  const displayCardsRef = useRef<FeedCard[]>([]);
+  useEffect(() => { displayCardsRef.current = displayCards; }, [displayCards]);
   useEffect(() => { userIdRef.current = userId ?? null; }, [userId]);
   useEffect(() => { getTokenRef.current = getToken; }, [getToken]);
 
@@ -167,6 +181,7 @@ export default function FeedScreen() {
   const loadMoreCards = useCallback(async (uid: string) => {
     if (fetchingMore.current) return;
     fetchingMore.current = true;
+    setIsFetching(true);
     try {
       const token = await getToken({ template: 'supabase' });
       const tab = activeTabRef.current;
@@ -175,22 +190,55 @@ export default function FeedScreen() {
         : [tab];
       const seen = Array.from(seenIds.current);
 
-      let batch = await fetchAndAssembleFeed(token, cats, seen);
-      if (batch.length === 0 && tab === 'all' && seenIds.current.size > 0) {
-        seenIds.current = new Set();
-        await persistSeenIds(uid, seenIds.current);
-        batch = await fetchAndAssembleFeed(token, cats, []);
+      const opts = { includeSponsored: !premiumRef.current };
+      let batch = await fetchAndAssembleFeed(token, cats, seen, 30, opts);
+      let looped = false;
+      if (batch.length === 0 && seenIds.current.size > 0) {
+        looped = true;
+        // Everything new has been read: loop back through older stories instead of
+        // showing an empty screen. (Category tabs used to get stuck on "We're on it!"
+        // because only the For You tab did this.)
+        if (tab === 'all') {
+          seenIds.current = new Set();
+          await persistSeenIds(uid, seenIds.current);
+        }
+        batch = await fetchAndAssembleFeed(token, cats, [], 30, opts);
       }
+      // The user may have switched tabs while this was loading; don't append another
+      // category's stories to the new tab.
+      if (activeTabRef.current !== tab) return;
       batch.forEach((c) => {
         if (c.type === 'news') seenIds.current.add(c.data.id);
         if (c.type === 'combined') seenIds.current.add(c.data.news.id);
       });
       if (tab === 'all') await persistSeenIds(uid, seenIds.current);
+      prefetchImages(batch);
+      // Fetch likes/comments/bookmarks/votes for the whole batch in 4 queries before
+      // the cards render, instead of ~6 requests per card.
+      await prefetchEngagement(token, uid, batch);
+      if (activeTabRef.current !== tab) return;
+      if (looped && batch.length > 0) {
+        // Tell people they're now seeing stories they've read before.
+        const where = tab === 'all' ? 'For You' : catLabel(tab);
+        batch = [
+          {
+            type: 'notice',
+            data: {
+              id: `caughtup-${tab}-${Date.now()}`,
+              emoji: '✅',
+              title: 'You’re all caught up',
+              body: `You’ve seen every new story in ${where}. Keep swiping for earlier ones, or pull down later for fresh news.`,
+            },
+          },
+          ...batch,
+        ];
+      }
       setCards((prev) => [...prev, ...batch]);
     } catch (e) {
       console.error('Feed load error:', e);
     } finally {
       fetchingMore.current = false;
+      setIsFetching(false);
     }
   }, [getToken]);
 
@@ -204,13 +252,12 @@ export default function FeedScreen() {
         if (cancelled) return;
         if (!p || !p.onboarding_complete) { router.replace('/onboarding-age'); return; }
         setProfile(p);
-        const [asyncSeenSet, dbSeenIds, countedSet] = await Promise.all([
+        const [asyncSeenSet, dbSeenIds] = await Promise.all([
           loadSeenIds(userId),
           getSeenCardIds(token, userId),
           loadCountedIds(userId),
         ]);
         seenIds.current = new Set([...asyncSeenSet, ...dbSeenIds]);
-        countedIds.current = countedSet;
         const cats = await getInterests(token, userId);
         if (cancelled) return;
         const resolved = cats.length ? cats : ['tech', 'ai'] as Category[];
@@ -218,13 +265,23 @@ export default function FeedScreen() {
         setCategories(resolved);
 
         // Check and update daily streak (fire-and-forget UI side-effect)
-        checkAndUpdateStreak(token, userId).then((streak) => {
-          if (cancelled) return;
+        const streakPromise = checkAndUpdateStreak(token, userId).then((streak) => {
+          if (cancelled) return null;
           setStreakData(streak);
           if (streak.isNewDay) setShowStreakBanner(true);
-        }).catch(() => {});
+          return streak;
+        }).catch(() => null);
 
         await loadMoreCards(userId);
+
+        // Reschedule tomorrow's local reminders (streak + morning headline).
+        streakPromise.then((streak) => {
+          const first = cardsRef.current.find((c) => c.type === 'news' || c.type === 'combined');
+          const headline = first
+            ? first.type === 'combined' ? first.data.news.headline : (first.data as any).headline
+            : null;
+          if (streak) scheduleDailyNotifications(streak.streakCount, headline);
+        });
       } catch (e) {
         console.error('Feed init error:', e);
         setError('Something went wrong loading the feed.');
@@ -233,7 +290,7 @@ export default function FeedScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, [isLoaded, userId]);
+  }, [isLoaded, userId, reloadKey]);
 
   useFocusEffect(
     useCallback(() => {
@@ -242,15 +299,14 @@ export default function FeedScreen() {
       (async () => {
         try {
           const token = await getToken({ template: 'supabase' });
-          const [p, cats, dbSeen] = await Promise.all([
+          const [p, cats] = await Promise.all([
             getProfile(token, userId),
             getInterests(token, userId),
-            getSeenCardIds(token, userId),
           ]);
           if (cancelled) return;
           if (p) {
             setProfile(p);
-            if (p.is_subscribed) {
+            if (isPremium(p)) {
               paywallLockedRef.current = false;
             } else if (effectiveDailyCount(p) >= FREE_DAILY_LIMIT) {
               // Only pop the modal if we weren't already locked (e.g. subscription just reverted)
@@ -260,7 +316,6 @@ export default function FeedScreen() {
               paywallLockedRef.current = false;
             }
           }
-          seenIds.current = new Set([...seenIds.current, ...dbSeen]);
           const resolved = (cats.length ? cats : ['tech', 'ai']) as Category[];
           const currentCats = categoriesRef.current;
           const categoriesChanged =
@@ -278,7 +333,9 @@ export default function FeedScreen() {
           }
         } catch {}
       })();
-      return () => { cancelled = true; };
+      return () => {
+        cancelled = true;
+      };
     }, [isLoaded, userId, loading, getToken, loadMoreCards])
   );
 
@@ -287,15 +344,16 @@ export default function FeedScreen() {
     if (!layout) return;
     if (animate) {
       isPillAnimating.current = true;
-      Animated.parallel([
-        Animated.spring(pillX, { toValue: layout.x, useNativeDriver: false, tension: 55, friction: 13, restDisplacementThreshold: 0.3, restSpeedThreshold: 0.3 }),
-        Animated.spring(pillWidth, { toValue: layout.width, useNativeDriver: false, tension: 55, friction: 13, restDisplacementThreshold: 0.3, restSpeedThreshold: 0.3 }),
-      ]).start(() => { isPillAnimating.current = false; });
+      pillX.value = withSpring(layout.x, motion.springGentle);
+      pillWidth.value = withSpring(layout.width, motion.springGentle);
+      setTimeout(() => { isPillAnimating.current = false; }, 450);
+      // Keep the selected tab in view when the row is wider than the screen.
+      tabsScrollRef.current?.scrollTo({ x: Math.max(0, layout.x - 80), animated: true });
     } else {
-      pillX.setValue(layout.x);
-      pillWidth.setValue(layout.width);
+      pillX.value = layout.x;
+      pillWidth.value = layout.width;
     }
-  }, [pillX, pillWidth]);
+  }, []);
 
   const scrollIndexCache = useRef<Map<string, number>>(new Map());
 
@@ -330,18 +388,18 @@ export default function FeedScreen() {
   }, [userId, loadMoreCards, movePill]);
 
   const handleCardSeen = useCallback(async () => {
-    if (!profile || profile.is_subscribed || !userId) return;
-    const currentCard = cardsRef.current[currentCardIndexRef.current];
-    if (!currentCard || currentCard.type === 'sponsored') return;
-    // Only new cards count — re-viewing an already-counted card is free.
+    if (!profile || premiumRef.current || !userId) return;
+    const currentCard = displayCardsRef.current[currentCardIndexRef.current];
+    if (!currentCard || currentCard.type === 'sponsored' || currentCard.type === 'notice') return;
+    // Only new cards count — re-viewing an already-counted card (here or in any other
+    // feed screen, today) is free.
     const cardId = currentCard.type === 'combined' ? currentCard.data.news.id : currentCard.data.id;
-    if (countedIds.current.has(cardId)) return;
-    countedIds.current.add(cardId);
+    if (isCountedSync(userId, cardId)) return;
+    await markCounted(userId, cardId);
     try {
       const token = await getToken({ template: 'supabase' });
       const updated = await incrementCardCount(token, userId, profile);
       setProfile(updated);
-      persistCountedIds(userId, countedIds.current);
       if (updated.daily_card_count >= FREE_DAILY_LIMIT) {
         paywallLockedRef.current = true;
         paywallCardIndexRef.current = currentCardIndexRef.current;
@@ -349,21 +407,21 @@ export default function FeedScreen() {
       }
     } catch {
       // Write failed — allow this card to be retried on a later settle.
-      countedIds.current.delete(cardId);
+      unmarkCounted(userId, cardId);
     }
   }, [profile, userId, getToken]);
 
   const handleMomentumScrollEnd = useCallback(() => {
     const idx = currentCardIndexRef.current;
-    if (paywallLockedRef.current && !profile?.is_subscribed) {
-      const card = cardsRef.current[idx];
+    if (paywallLockedRef.current && !premiumRef.current) {
+      const card = displayCardsRef.current[idx];
       const cardId = card
         ? (card.type === 'combined' ? card.data.news.id
           : card.type === 'news' ? card.data.id
           : null)
         : null;
       // Already-seen (counted) cards and sponsored slots are free to browse.
-      const isSeen = cardId == null || countedIds.current.has(cardId);
+      const isSeen = cardId == null || (!!userId && isCountedSync(userId, cardId));
       if (isSeen) {
         lastSeenIndexRef.current = idx;
         return;
@@ -375,7 +433,7 @@ export default function FeedScreen() {
     }
     lastSeenIndexRef.current = idx;
     handleCardSeen();
-  }, [profile, handleCardSeen]);
+  }, [userId, handleCardSeen]);
 
   const renderCard = useCallback(({ item }: { item: FeedCard }) => (
     <View style={{ height: feedHeight }}>
@@ -386,14 +444,27 @@ export default function FeedScreen() {
         <NewsCard card={item.data} onOpenComments={openComments} />
       )}
       {item.type === 'sponsored' && <SponsoredCard card={item.data} />}
+      {item.type === 'notice' && <NoticeCard {...item.data} />}
     </View>
   ), [feedHeight, openComments]);
 
   const keyExtractor = useCallback((item: FeedCard, index: number) => {
     if (item.type === 'combined') return `combined-${item.data.news.id}`;
     if (item.type === 'news') return `news-${item.data.id}`;
+    if (item.type === 'notice') return item.data.id;
     return `sponsored-${item.data.id}-${index}`;
   }, []);
+
+  // Pull down at the top of the feed for a fresh batch of unseen stories.
+  const onRefresh = useCallback(async () => {
+    if (!userId || fetchingMore.current) return;
+    setRefreshing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    cardCache.current.delete(activeTabRef.current);
+    setCards([]);
+    await loadMoreCards(userId);
+    setRefreshing(false);
+  }, [userId, loadMoreCards]);
 
   const allTabs: { key: 'all' | Category; label: string }[] = [
     { key: 'all', label: 'For You' },
@@ -406,9 +477,7 @@ export default function FeedScreen() {
   if (!isLoaded || loading) {
     return (
       <View style={styles.container}>
-        <View style={[styles.centered, { paddingTop: insets.top }]}>
-          <ActivityIndicator color={colors.accent} size="large" />
-        </View>
+        <FeedSkeleton />
       </View>
     );
   }
@@ -418,7 +487,10 @@ export default function FeedScreen() {
       <View style={styles.container}>
         <View style={[styles.centered, { paddingTop: insets.top }]}>
           <Text style={[styles.errorText, { color: 'rgba(255,255,255,0.6)' }]}>{error}</Text>
-          <TouchableOpacity onPress={() => { setError(''); setLoading(true); }}>
+          <TouchableOpacity
+            onPress={() => { setError(''); setLoading(true); setReloadKey((k) => k + 1); }}
+            accessibilityRole="button"
+          >
             <Text style={[styles.retryText, { color: colors.accent }]}>Try again</Text>
           </TouchableOpacity>
         </View>
@@ -459,13 +531,27 @@ export default function FeedScreen() {
               onEndReached={() => userId && loadMoreCards(userId)}
               onEndReachedThreshold={0.3}
               onMomentumScrollEnd={handleMomentumScrollEnd}
+              // Each card is full-screen and heavy: keep only the neighbours mounted.
+              // (Defaults mount ~21 screens of cards, each loading images and data.)
+              initialNumToRender={2}
+              maxToRenderPerBatch={2}
+              windowSize={5}
+              removeClippedSubviews
               getItemLayout={(_data, index) => ({
                 length: feedHeight,
                 offset: feedHeight * index,
                 index,
               })}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={colors.text}
+                  progressViewOffset={insets.top + 60}
+                />
+              }
               ListEmptyComponent={
-                <View style={[styles.emptyContainer, { height: feedHeight }]}>
+                isFetching || refreshing ? <FeedSkeleton height={feedHeight} /> : <View style={[styles.emptyContainer, { height: feedHeight }]}>
                   <Image
                     source={EMPTY_IMG}
                     style={styles.emptyImage}
@@ -489,20 +575,20 @@ export default function FeedScreen() {
               style={styles.filterBtn}
               activeOpacity={0.7}
               onPress={() => router.push('/(tabs)/curate')}
+              accessibilityRole="button"
+              accessibilityLabel="Choose topics"
             >
               <SlidersHorizontal size={20} color="rgba(255,255,255,0.7)" strokeWidth={1.8} />
             </TouchableOpacity>
             <ScrollView
+              ref={tabsScrollRef}
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.tabsContent}
             >
               <View style={styles.tabsInner}>
                 {/* Sliding pill — absolutely positioned behind tab labels */}
-                <Animated.View
-                  pointerEvents="none"
-                  style={[styles.slidingPill, { left: pillX, width: pillWidth }]}
-                />
+                <Reanimated.View pointerEvents="none" style={[styles.slidingPill, pillStyle]} />
                 {allTabs.map(({ key, label }, index) => (
                   <TouchableOpacity
                     key={key}
@@ -518,8 +604,10 @@ export default function FeedScreen() {
                     }}
                     style={styles.tab}
                     activeOpacity={0.75}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: activeTab === key }}
                   >
-                    <Text style={[styles.tabLabel, activeTab === key ? styles.tabLabelActive : styles.tabLabelInactive]}>
+                    <Text maxFontSizeMultiplier={1.2} style={[styles.tabLabel, activeTab === key ? styles.tabLabelActive : styles.tabLabelInactive]}>
                       {label}
                     </Text>
                   </TouchableOpacity>
@@ -535,7 +623,7 @@ export default function FeedScreen() {
         <Image source={EMPTY_IMG} style={{ width: 1, height: 1 }} cachePolicy="memory" />
       </View>
 
-      <PaywallModal open={paywallOpen} onDismiss={() => setPaywallOpen(false)} />
+      <PaywallModal open={paywallOpen && isFocused} onDismiss={() => setPaywallOpen(false)} />
 
       {/* Comments sheet — rendered outside feed so it's above the tab bar */}
       <CommentsSheet cardId={commentsCardId} onClose={closeComments} onCommentAdded={() => onCommentAddedRef.current?.()} />
@@ -544,6 +632,14 @@ export default function FeedScreen() {
         <StreakBanner
           streakCount={streakData.streakCount}
           visitedDates={streakData.visitedDates}
+          frozenDates={streakData.frozenDates}
+          note={
+            streakData.usedFreezes > 0
+              ? `❄️ A streak freeze saved your streak`
+              : streakData.earnedFreeze
+              ? `❄️ You earned a streak freeze`
+              : null
+          }
           onDismiss={() => setShowStreakBanner(false)}
         />
       )}
@@ -586,10 +682,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: 'rgba(0,0,0,0.28)',
   },
   tabsContent: {
     alignItems: 'center',
@@ -608,18 +704,23 @@ const styles = StyleSheet.create({
   },
   tab: {
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 999,
   },
   tabLabel: {
-    fontSize: 14,
+    fontSize: 15,
+    letterSpacing: -0.1,
+    textShadowColor: 'rgba(0,0,0,0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   tabLabelActive: {
     color: '#000000',
     fontWeight: '700',
+    textShadowColor: 'transparent',
   },
   tabLabelInactive: {
-    color: 'rgba(255,255,255,0.75)',
+    color: 'rgba(255,255,255,0.82)',
     fontWeight: '700',
   },
   errorText: {

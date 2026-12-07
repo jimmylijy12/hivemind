@@ -6,7 +6,11 @@ export type Category =
   | 'crypto'
   | 'finance'
   | 'war'
-  | 'sports';
+  | 'sports'
+  | 'health'
+  | 'science'
+  | 'climate'
+  | 'entertainment';
 
 export type PredictionType = 'prediction' | 'versus' | 'opinion';
 
@@ -41,7 +45,12 @@ export interface SponsoredCard {
   image_url: string | null;
   source_name: string;
   cta_label: string;
+  /** External https URL, an in-app route starting with "/", or "share:" to open the share sheet. */
   cta_url: string;
+  /** House promos (our own) are labelled "FROM HIVEMIND"; paid placements "SPONSORED". */
+  house?: boolean;
+  emoji?: string;
+  accent?: string;
 }
 
 export interface UserResponse {
@@ -68,4 +77,5 @@ export interface UserInterest {
 export type FeedCard =
   | { type: 'news'; data: NewsCard }
   | { type: 'combined'; data: { news: NewsCard; prediction: Prediction & { news_card: NewsCard } } }
-  | { type: 'sponsored'; data: SponsoredCard };
+  | { type: 'sponsored'; data: SponsoredCard }
+  | { type: 'notice'; data: { id: string; emoji: string; title: string; body: string } };

@@ -33,12 +33,13 @@ export async function addBookmark(
   newsCardId: string
 ): Promise<void> {
   if (!userId) return;
-  await db(token)
+  const { error } = await db(token)
     .from('bookmarks')
     .upsert(
       { user_id: userId, news_card_id: newsCardId, saved_at: new Date().toISOString() },
       { onConflict: 'user_id,news_card_id' }
     );
+  if (error) throw new Error(error.message);
 }
 
 export async function removeBookmark(
@@ -47,11 +48,13 @@ export async function removeBookmark(
   newsCardId: string
 ): Promise<void> {
   if (!userId) return;
-  await db(token)
+  const { error } = await db(token)
     .from('bookmarks')
     .delete()
     .eq('user_id', userId)
     .eq('news_card_id', newsCardId);
+  // Throw so the optimistic UI can roll back (errors used to be silently ignored).
+  if (error) throw new Error(error.message);
 }
 
 export async function getBookmarkedCards(

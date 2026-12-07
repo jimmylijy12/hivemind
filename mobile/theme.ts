@@ -1,9 +1,19 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Appearance } from 'react-native';
 
 const THEME_KEY = 'hivemind-theme';
 
-export const ACCENT_GRADIENT = ['#00D4FF', '#7B61FF', '#BF00FF'] as const;
+/** Brand: one honey accent (HiveMind → hive → honey; also matches the orange mascot).
+ * `honey` is for fills; text and icons on the page background use COLORS[x].brand, which is
+ * darker in light mode so it stays readable. Text on honey fills uses `onHoney`. */
+export const BRAND = {
+  honey: '#F5A524',
+  honeyDeep: '#E08A0B',
+  onHoney: '#1C1405',
+} as const;
+
+export const ACCENT_GRADIENT = ['#FFCB57', '#F5A524', '#E8870F'] as const;
 
 export const COLORS = {
   dark: {
@@ -13,6 +23,7 @@ export const COLORS = {
     text: '#FFFFFF',
     muted: '#888888',
     accent: '#FFFFFF',
+    brand: '#F7B23B',
   },
   light: {
     bg: '#FAF8F5',
@@ -21,6 +32,7 @@ export const COLORS = {
     text: '#1C1917',
     muted: '#78716C',
     accent: '#111111',
+    brand: '#B87306',
   },
 };
 
@@ -39,7 +51,9 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [isDark, setIsDark] = useState(false);
+  // Until the user picks a theme in Profile, follow the phone's light/dark setting
+  // (app.json declares userInterfaceStyle "automatic", but the app always started light).
+  const [isDark, setIsDark] = useState(Appearance.getColorScheme() === 'dark');
   const [themeLoaded, setThemeLoaded] = useState(false);
 
   useEffect(() => {

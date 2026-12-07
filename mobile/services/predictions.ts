@@ -1,4 +1,5 @@
 import { db } from './supabase';
+import { voteCounts as fetchVoteCounts } from './counts';
 
 const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
@@ -16,11 +17,15 @@ export interface LivePrediction {
   pctA: number;
   pctB: number;
   totalVotes: number;
+  resolves_at: string | null;
+  /** The signed-in user's vote, or null. */
+  myChoice: 'a' | 'b' | null;
 }
 
 export async function getLivePredictions(
   token: string | null,
-  category: string | null
+  category: string | null,
+  userId?: string | null
 ): Promise<LivePrediction[]> {
   const client = db(token);
   const since = new Date(Date.now() - FIVE_DAYS_MS).toISOString();
@@ -44,27 +49,25 @@ export async function getLivePredictions(
   // Fetch live predictions linked to those cards
   const { data: preds } = await client
     .from('predictions')
-    .select('id, news_card_id, type, question, option_a, option_b')
+    .select('id, news_card_id, type, question, option_a, option_b, resolves_at')
     .in('news_card_id', newsIds)
     .eq('status', 'live')
+    .or(`resolves_at.is.null,resolves_at.gt.${new Date().toISOString()}`)
     .limit(100);
 
   if (!preds || preds.length === 0) return [];
 
   // Fetch all votes for these predictions in one query
   const predIds = preds.map((p: any) => p.id);
-  const { data: responses } = await client
-    .from('user_responses')
-    .select('prediction_id, choice')
-    .in('prediction_id', predIds);
-
-  // Aggregate vote counts per prediction
-  const voteCounts = new Map<string, { a: number; b: number }>();
-  (responses ?? []).forEach((r: any) => {
-    if (!voteCounts.has(r.prediction_id)) voteCounts.set(r.prediction_id, { a: 0, b: 0 });
-    if (r.choice === 'a') voteCounts.get(r.prediction_id)!.a++;
-    else voteCounts.get(r.prediction_id)!.b++;
-  });
+  // Totals come from vote_counts() (numbers only); the user's own votes from their rows.
+  const [voteCounts, own] = await Promise.all([
+    fetchVoteCounts(client, predIds),
+    userId
+      ? client.from('user_responses').select('prediction_id, choice').eq('user_id', userId).in('prediction_id', predIds)
+      : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const mine = new Map<string, 'a' | 'b'>();
+  (own.data ?? []).forEach((r: any) => mine.set(r.prediction_id, r.choice));
 
   return preds
     .map((p: any) => {
@@ -86,6 +89,8 @@ export async function getLivePredictions(
         pctA,
         pctB: 100 - pctA,
         totalVotes: total,
+        resolves_at: p.resolves_at ?? null,
+        myChoice: mine.get(p.id) ?? null,
       };
     })
     .sort((a, b) => b.totalVotes - a.totalVotes);

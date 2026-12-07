@@ -7,13 +7,24 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { ThemeProvider, useTheme } from '../theme';
 import SplashScreen from '../components/SplashScreen';
 import * as WebBrowser from 'expo-web-browser';
-import Purchases, { CustomerInfo } from 'react-native-purchases';
+import Purchases, { CustomerInfo, LOG_LEVEL } from 'react-native-purchases';
 import { Platform } from 'react-native';
-import { db } from '../services/supabase';
+import { handleCustomerInfo, refreshPremium, resetPremium } from '../services/dailyLimit';
+import { clearEngagementCache } from '../services/engagement';
+import * as Notifications from 'expo-notifications';
+import {
+  useFonts,
+  Newsreader_500Medium,
+  Newsreader_600SemiBold,
+  Newsreader_700Bold,
+  Newsreader_500Medium_Italic,
+} from '@expo-google-fonts/newsreader';
 
 WebBrowser.maybeCompleteAuthSession();
 
-// Initialise RevenueCat once at startup
+// Initialise RevenueCat once at startup. Its default DEBUG logging floods the console
+// with every network request; warnings and errors are enough.
+Purchases.setLogLevel(LOG_LEVEL.WARN);
 Purchases.configure({
   apiKey: Platform.OS === 'android'
     ? process.env.EXPO_PUBLIC_RC_ANDROID_API_KEY!
@@ -42,7 +53,7 @@ const tokenCache = {
 };
 
 function AuthGate() {
-  const { isSignedIn, isLoaded, userId, getToken } = useAuth();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const { colors } = useTheme();
@@ -52,32 +63,39 @@ function AuthGate() {
     if (!isLoaded) return;
     if (isSignedIn && userId) {
       Purchases.logIn(userId)
-        .then(({ customerInfo }) => {
-          console.log('[RC] logIn ok, appUserID:', customerInfo.originalAppUserId);
-        })
+        .then(({ customerInfo }) => handleCustomerInfo(customerInfo))
         .catch((e) => console.warn('[RC] logIn failed:', e?.message ?? e));
     } else if (!isSignedIn) {
-      Purchases.logOut().catch((e) => console.warn('[RC] logOut failed:', e?.message ?? e));
+      resetPremium();
+      clearEngagementCache();
+      // Only log out a RevenueCat user that was actually logged in: calling logOut on an
+      // anonymous user (every signed-out launch) makes RevenueCat log an error.
+      Purchases.isAnonymous()
+        .then((anonymous) => (anonymous ? undefined : Purchases.logOut()))
+        .catch(() => {});
     }
   }, [isSignedIn, isLoaded, userId]);
 
-  // Mirror RC subscription changes to Supabase in real-time so cancellation
-  // reverts the UI within the same session (no restart required)
+  // Mirror RevenueCat subscription changes into the app in real time, so a purchase or
+  // cancellation updates the UI within the same session. The database flag
+  // (profiles.is_subscribed) is written only by the RevenueCat webhook: the client must
+  // not be able to grant itself Premium.
   useEffect(() => {
     if (!isSignedIn || !userId) return;
-    const listener = (info: CustomerInfo) => {
-      const isPremium = !!info.entitlements.active['premium'];
-      (async () => {
-        try {
-          const token = await getToken({ template: 'supabase' });
-          await db(token).from('profiles')
-            .upsert({ user_id: userId, is_subscribed: isPremium }, { onConflict: 'user_id' });
-        } catch {}
-      })();
-    };
+    refreshPremium();
+    const listener = (info: CustomerInfo) => handleCustomerInfo(info);
     Purchases.addCustomerInfoUpdateListener(listener);
     return () => { Purchases.removeCustomerInfoUpdateListener(listener); };
   }, [isSignedIn, userId]);
+
+  // Tapping a notification opens the screen it points to.
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
+      const url = resp.notification.request.content.data?.url;
+      if (typeof url === 'string' && isSignedIn) router.push(url as any);
+    });
+    return () => sub.remove();
+  }, [isSignedIn]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -104,6 +122,15 @@ function AuthGate() {
 function ThemedRoot() {
   const { colors, themeLoaded } = useTheme();
   const [showSplash, setShowSplash] = useState(false);
+  // Headline font. Fonts ship inside the app bundle, so this resolves in a few ms; the
+  // app waits for it (or an error) so headlines never flash in the fallback font.
+  const [fontsLoaded, fontError] = useFonts({
+    Newsreader_500Medium,
+    Newsreader_600SemiBold,
+    Newsreader_700Bold,
+    Newsreader_500Medium_Italic,
+  });
+  const fontsReady = fontsLoaded || !!fontError;
   const splashTriggered = useRef(false);
 
   // Wait for theme to load from AsyncStorage before mounting splash
@@ -121,7 +148,7 @@ function ThemedRoot() {
           publishableKey={process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!}
           tokenCache={tokenCache}
         >
-          <AuthGate />
+          {fontsReady && <AuthGate />}
         </ClerkProvider>
       </SafeAreaProvider>
 

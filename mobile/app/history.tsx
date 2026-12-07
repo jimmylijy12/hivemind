@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Text, View, FlatList, Image, TouchableOpacity, StyleSheet, ActivityIndicator, BackHandler, Dimensions } from 'react-native';
+import { Text, View, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, BackHandler, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ArrowLeft } from 'lucide-react-native';
+import Thumb from '../components/Thumb';
 import { useTheme } from '../theme';
 import { NewsCard } from '../types';
 import { getHistoryCards } from '../services/profile';
@@ -132,19 +133,7 @@ export default function HistoryScreen() {
               onPress={() => setOpenIndex(index)}
               activeOpacity={0.85}
             >
-              {item.image_url ? (
-                <Image
-                  source={{ uri: item.image_url }}
-                  style={styles.thumb}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={[styles.thumb, styles.thumbPlaceholder, { backgroundColor: colors.border }]}>
-                  <Text style={[styles.placeholderLabel, { color: colors.muted }]}>
-                    {item.category?.slice(0, 2).toUpperCase() ?? '??'}
-                  </Text>
-                </View>
-              )}
+              <Thumb uri={item.image_url} category={item.category} recyclingKey={item.id} style={styles.thumb} />
             </TouchableOpacity>
           )}
         />
@@ -185,8 +174,6 @@ const styles = StyleSheet.create({
   row: { gap: ITEM_GAP, marginBottom: ITEM_GAP },
   cell: { width: ITEM_SIZE },
   thumb: { width: ITEM_SIZE, height: ITEM_SIZE },
-  thumbPlaceholder: { alignItems: 'center', justifyContent: 'center' },
-  placeholderLabel: { fontSize: 13, fontWeight: '700' },
   // Feed overlay controls
   feedOverlay: {
     position: 'absolute',

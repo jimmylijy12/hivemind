@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { type } from '../constants/design';
 import { Text, View, Image, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator, Linking, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Purchases from 'react-native-purchases';
@@ -7,26 +8,29 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Check } from 'lucide-react-native';
 import { useTheme } from '../theme';
 
+// Only claims the app actually delivers (App Store Guideline 3.1.2 / 2.3: no misleading
+// purchase screens). Voting was never capped and the feed doesn't learn from engagement,
+// so those claims were removed.
 const FEATURES = [
   {
-    image: require('../assets/ad-block.png'),
-    title: 'No ads',
-    desc: 'Browse without sponsored cards interrupting your feed',
+    image: require('../assets/infinity.png'),
+    title: 'Unlimited stories',
+    desc: 'No daily limit. Read and vote as much as you like',
   },
   {
-    image: require('../assets/infinity.png'),
-    title: 'Unlimited scrolling',
-    desc: 'Read as many cards as you want, every single day',
+    image: require('../assets/ad-block.png'),
+    title: 'No promo cards',
+    desc: 'Just the news, with nothing in between',
   },
   {
     image: require('../assets/democracy.png'),
-    title: 'Unlimited voting',
-    desc: 'Vote on every prediction you see, no daily cap',
+    title: '50 questions a day',
+    desc: 'Ask about any story (free accounts get 5)',
   },
   {
     image: require('../assets/user.png'),
-    title: 'Personalised feed',
-    desc: 'More personalised posts based on what you engage with',
+    title: 'Support HiveMind',
+    desc: 'Keep an independent news app going',
   },
 ];
 
@@ -144,9 +148,6 @@ export default function UpgradeScreen() {
           <View style={styles.cardInner}>
             <View style={styles.cardTop}>
               <Text style={[styles.cardTitle, { color: isDark ? '#000000' : '#FFFFFF' }]}>HiveMind Premium</Text>
-              <View style={[styles.valueBadge, isDark && { backgroundColor: 'rgba(0,0,0,0.08)', borderColor: 'rgba(0,0,0,0.18)' }]}>
-                <Text style={[styles.valueBadgeText, { color: isDark ? '#000000' : '#FFFFFF' }]}>BEST VALUE</Text>
-              </View>
             </View>
             <Text style={[styles.cardPrice, { color: isDark ? '#000000' : '#FFFFFF' }]}>{priceString}</Text>
             <Text style={[styles.cardPriceSub, { color: isDark ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.5)' }]}>per month · cancel anytime</Text>
@@ -173,19 +174,10 @@ export default function UpgradeScreen() {
           ))}
         </View>
 
-        {/* Legal — scrolls with content so CTA stays compact */}
+        {/* Full renewal terms scroll with the content; the pinned CTA keeps a one-line summary. */}
         <Text style={[styles.renewalText, { color: mutedText }]}>
-          Subscription auto-renews monthly unless cancelled at least 24 hours before the end of the current period. Manage in Settings.
+          {renewalDisclosure}
         </Text>
-        <View style={styles.legalRow}>
-          <TouchableOpacity onPress={() => Linking.openURL('https://www.hivemindnews.xyz/privacy')} activeOpacity={0.7}>
-            <Text style={[styles.legalText, { color: mutedText }]}>Privacy Policy</Text>
-          </TouchableOpacity>
-          <Text style={[styles.legalText, { color: mutedText }]}>·</Text>
-          <TouchableOpacity onPress={() => Linking.openURL('https://www.hivemindnews.xyz/terms')} activeOpacity={0.7}>
-            <Text style={[styles.legalText, { color: mutedText }]}>Terms of Use</Text>
-          </TouchableOpacity>
-        </View>
       </ScrollView>
 
       {/* CTA pinned to bottom */}
@@ -212,7 +204,7 @@ export default function UpgradeScreen() {
           </TouchableOpacity>
         </View>
         <Text style={[styles.renewalText, { color: mutedText }]}>
-          {renewalDisclosure}
+          {priceString}/month, renews automatically. Cancel anytime in Settings.
         </Text>
       </View>
     </View>
@@ -246,10 +238,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    fontSize: 32,
-    fontWeight: '900',
-    letterSpacing: -0.8,
-    lineHeight: 38,
+    ...type.display,
     marginBottom: 12,
   },
   subtitle: {
@@ -274,12 +263,12 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   orbPurple: {
-    backgroundColor: '#7B61FF',
+    backgroundColor: '#F5A524',
     top: -40,
     right: 10,
   },
   orbTeal: {
-    backgroundColor: '#38B2AC',
+    backgroundColor: '#FFCB57',
     top: 20,
     right: 80,
   },
@@ -298,20 +287,6 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '900',
     letterSpacing: -0.5,
-  },
-  valueBadge: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
-  },
-  valueBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
   },
   cardPrice: {
     color: '#FFFFFF',
@@ -380,7 +355,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   ctaBtnText: {
-    color: '#FFFFFF',
+    color: '#1C1405',
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: -0.2,

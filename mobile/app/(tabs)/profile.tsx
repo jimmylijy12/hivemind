@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Text, View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Image, Modal, TextInput, KeyboardAvoidingView, Platform, Alert, Animated, Easing, Linking } from 'react-native';
+import { type } from '../../constants/design';
+import { Text, View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Image, Modal, TextInput, KeyboardAvoidingView, Platform, Alert, Animated, Easing, Linking, Switch } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 import { useTabEntranceAnimation } from './_layout';
@@ -8,23 +9,23 @@ import { Image as ExpoImage } from 'expo-image';
 import { useAuth, useUser, useClerk } from '@clerk/clerk-expo';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, Pen, ChevronRight, Bookmark, Clock, Sparkles, MessageSquare } from 'lucide-react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Camera, Pen, ChevronRight, Bookmark, Clock, Sparkles, MessageSquare, SlidersHorizontal } from 'lucide-react-native';
 import {
   getProfile,
-  resetDailyLimit,
-  clearCardHistory,
-  resetOnboarding,
   submitFeedback,
   effectiveDailyCount,
+  deleteUserData,
+  getUserStats,
+  getInterests,
 } from '../../services/profile';
-import { getStreakCount } from '../../services/streak';
+import { FREE_DAILY_LIMIT, refreshPremium } from '../../services/dailyLimit';
+import { getStreakCount, getStreakFreezes } from '../../services/streak';
+import { getNotifPrefs, setNotifPref, requestNotifications, notificationsGranted, NotifKind, NotifPrefs } from '../../services/notifications';
 import StreakBanner from '../../components/StreakBanner';
 import PaywallModal from '../../components/PaywallModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, ACCENT_GRADIENT } from '../../theme';
 import Purchases from 'react-native-purchases';
-import { db } from '../../services/supabase';
 
 export default function ProfileScreen() {
   const { getToken, userId, isLoaded } = useAuth();
@@ -44,11 +45,34 @@ export default function ProfileScreen() {
     extrapolate: 'extend',
   });
 
-  const FREE_LIMIT = 10;
+  const FREE_LIMIT = FREE_DAILY_LIMIT;
 
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [dailyCount, setDailyCount] = useState(0);
   const [streakCount, setStreakCount] = useState(0);
+  const [stats, setStats] = useState<{ votes: number; read: number } | null>(null);
+  const [topicCount, setTopicCount] = useState<number | null>(null);
+  const [freezes, setFreezes] = useState<number | null>(null);
+  const [notifPrefs, setNotifPrefs] = useState<NotifPrefs | null>(null);
+  const [notifGranted, setNotifGranted] = useState(false);
+  useEffect(() => {
+    getNotifPrefs().then(setNotifPrefs);
+    notificationsGranted().then(setNotifGranted).catch(() => {});
+  }, []);
+
+  const toggleNotif = async (kind: NotifKind, on: boolean) => {
+    Haptics.selectionAsync();
+    if (on && !(await requestNotifications())) {
+      Alert.alert(
+        'Notifications are off',
+        'Turn on notifications for HiveMind in Settings to get these.',
+        [{ text: 'Cancel', style: 'cancel' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]
+      );
+      return;
+    }
+    if (on) setNotifGranted(true);
+    setNotifPrefs(await setNotifPref(kind, on));
+  };
   const [copied, setCopied] = useState(false);
   // The actual RevenueCat App User ID (via getAppUserID) — this is what's
   // searchable in the RevenueCat dashboard, so it's what testers send to get
@@ -76,29 +100,28 @@ export default function ProfileScreen() {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState('');
 
-  // Reload on every focus. RC is the source of truth for subscription status —
-  // if RC and Supabase disagree (e.g. customer deleted from RC dashboard, or
-  // webhook not yet fired), trust RC and patch Supabase so they stay in sync.
+  // Reload on every focus. RevenueCat (on device) is the source of truth for the
+  // subscription badge. The database flag is maintained by the RevenueCat webhook only;
+  // the app must not write it, or any user could grant themselves Premium.
   useFocusEffect(
     React.useCallback(() => {
       if (!isLoaded || !userId) return;
       (async () => {
         try {
           const token = await getToken({ template: 'supabase' });
-          const [p, sc, customerInfo] = await Promise.all([
+          const [p, sc, rcPremium, st, topics] = await Promise.all([
             getProfile(token, userId),
             getStreakCount(token, userId),
-            Purchases.getCustomerInfo(),
+            refreshPremium(),
+            getUserStats(token, userId).catch(() => null),
+            getInterests(token, userId).catch(() => []),
           ]);
-          const isPremium = !!customerInfo.entitlements.active['premium'];
-          // Patch Supabase if it's out of sync with RC — use JWT so RLS allows the write
-          if ((p?.is_subscribed ?? false) !== isPremium) {
-            await db(token).from('profiles')
-              .upsert({ user_id: userId, is_subscribed: isPremium }, { onConflict: 'user_id' });
-          }
-          setIsSubscribed(isPremium);
+          getStreakFreezes(token, userId).then(setFreezes).catch(() => {});
+          setIsSubscribed(rcPremium || !!p?.is_subscribed);
           setDailyCount(effectiveDailyCount(p));
           setStreakCount(sc);
+          if (st) setStats(st);
+          setTopicCount(topics.length);
         } catch (e) {
           console.error('Profile load error:', e);
         }
@@ -156,23 +179,6 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleResetLimit = async () => {
-    try {
-      const token = await getToken({ template: 'supabase' });
-      await resetDailyLimit(token, userId ?? '');
-      setDailyCount(0);
-    } catch {}
-  };
-
-  const handleClearHistory = async () => {
-    if (!userId) return;
-    try {
-      const token = await getToken({ template: 'supabase' });
-      await clearCardHistory(token, userId);
-      await AsyncStorage.removeItem(`hivemind-seen-${userId}`);
-    } catch {}
-  };
-
   const handleSubmitFeedback = async () => {
     if (!userId || !feedbackContent.trim()) return;
     setFeedbackSending(true);
@@ -211,7 +217,7 @@ export default function ProfileScreen() {
   const handleDeleteAccount = () => {
     Alert.alert(
       'Delete Account',
-      'This will permanently delete your account and all your data. This cannot be undone.',
+      'This will permanently delete your account and all your data. This cannot be undone.' + (isSubscribed ? '\n\nDeleting your account does not cancel your subscription. Cancel it in your App Store settings first.' : ''),
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -219,6 +225,11 @@ export default function ProfileScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              // Remove the user's rows from Supabase first: deleting only the Clerk
+              // login would leave their profile, votes, comments and history behind
+              // (App Store Guideline 5.1.1(v) requires deleting the account's data).
+              const token = await getToken({ template: 'supabase' });
+              if (userId) await deleteUserData(token, userId);
               await user?.delete();
               router.replace('/(auth)/sign-in');
             } catch (e: any) {
@@ -256,9 +267,6 @@ export default function ProfileScreen() {
       <View style={styles.header}>
         <View style={styles.headerTextWrap}>
           <Text style={[styles.pageTitle, { color: colors.text }]}>your profile.</Text>
-          <Text style={[styles.pageSubtitle, { color: colors.muted }]}>
-            Manage your account
-          </Text>
         </View>
         <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); openEditProfile(); }} style={styles.editProfileBtn} activeOpacity={0.7}>
           <Pen size={18} color={colors.muted} strokeWidth={1.8} />
@@ -293,12 +301,12 @@ export default function ProfileScreen() {
               <View style={styles.planRow}>
                 {effectiveSubscribed ? (
                   <LinearGradient
-                    colors={ACCENT_GRADIENT as unknown as string[]}
+                    colors={ACCENT_GRADIENT}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.planBadge}
                   >
-                    <Text style={[styles.planBadgeText, { color: '#fff' }]}>✦ Premium Plan</Text>
+                    <Text style={[styles.planBadgeText, { color: '#1C1405' }]}>✦ Premium Plan</Text>
                   </LinearGradient>
                 ) : (
                   <View style={[styles.planBadge, { backgroundColor: colors.border }]}>
@@ -315,27 +323,29 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Streak */}
-        <Text style={[styles.sectionLabel, { color: colors.muted }]}>STREAK</Text>
-        <View style={[styles.streakCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <ExpoImage
-            source={require('../../assets/fire.gif')}
-            style={styles.streakFlame}
-            contentFit="contain"
-          />
-          <View style={styles.streakInfo}>
-            <Text style={[styles.streakCount, { color: colors.text }]}>{streakCount}</Text>
-            <Text style={[styles.streakLabel, { color: colors.muted }]}>
-              {streakCount === 1 ? 'day streak' : 'day streak'}
-            </Text>
-          </View>
-          <Text style={[styles.streakSubtext, { color: colors.muted }]}>
-            {streakCount === 0
-              ? 'Open the app daily to build your streak'
-              : streakCount === 1
-              ? 'Come back tomorrow to keep it going!'
-              : `${streakCount} days in a row — keep it up!`}
-          </Text>
+        {/* Stats: what you've done here, at a glance */}
+        <View style={styles.statsRow}>
+          {[
+            { value: stats?.votes, label: stats?.votes === 1 ? 'vote cast' : 'votes cast' },
+            { value: stats?.read, label: stats?.read === 1 ? 'story read' : 'stories read' },
+            {
+              value: streakCount,
+              label: (streakCount === 1 ? 'day streak' : 'days streak') + (freezes ? ` · ❄️${freezes}` : ''),
+              flame: true,
+            },
+          ].map((it) => (
+            <View key={it.label} style={[styles.statTile, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.statValueRow}>
+                {it.flame && it.value ? (
+                  <ExpoImage source={require('../../assets/fire.gif')} style={styles.statFlame} contentFit="contain" />
+                ) : null}
+                <Text style={[styles.statValue, { color: colors.text }]} maxFontSizeMultiplier={1.3}>
+                  {it.value === undefined ? '–' : it.value.toLocaleString()}
+                </Text>
+              </View>
+              <Text style={[styles.statLabel, { color: colors.muted }]} maxFontSizeMultiplier={1.3}>{it.label}</Text>
+            </View>
+          ))}
         </View>
 
         {/* Appearance */}
@@ -352,11 +362,13 @@ export default function ProfileScreen() {
               </View>
             </View>
             <Text style={[styles.rowText, { color: colors.text }]}>
-              {isDark ? 'Dark' : 'Light'} Mode
+              Dark Mode
             </Text>
           </View>
-          <TouchableOpacity
-            onPress={() => {
+          {/* Native iOS switch: smooth thumb animation, VoiceOver and haptics for free. */}
+          <Switch
+            value={isDark}
+            onValueChange={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               const next = themeRotationRef.current + (isDark ? -180 : 180);
               themeRotationRef.current = next;
@@ -364,17 +376,39 @@ export default function ProfileScreen() {
                 toValue: next,
                 duration: 600,
                 easing: Easing.inOut(Easing.quad),
-                useNativeDriver: false,
+                useNativeDriver: true,
               }).start();
               toggleTheme();
             }}
-            style={[styles.toggle, { backgroundColor: isDark ? '#34C759' : '#B8AFA8' }]}
-            activeOpacity={0.8}
-          >
+            trackColor={{ false: '#D6D0C8', true: '#34C759' }}
+            accessibilityLabel="Dark mode"
+          />
+        </View>
+
+        {/* Notifications (local; scheduled on the device) */}
+        <Text style={[styles.sectionLabel, { color: colors.muted }]}>NOTIFICATIONS</Text>
+        <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, marginBottom: 8 }]}>
+          {([
+            { kind: 'streak', label: 'Streak reminder', detail: '7pm if you haven’t opened the app' },
+            { kind: 'briefing', label: 'Morning headline', detail: 'The top story at 8am' },
+            { kind: 'polls', label: 'Poll results', detail: 'How the hive voted, a day later' },
+          ] as const).map(({ kind, label, detail }, i, arr) => (
             <View
-              style={[styles.toggleThumb, { transform: [{ translateX: isDark ? 24 : 0 }] }]}
-            />
-          </TouchableOpacity>
+              key={kind}
+              style={[styles.groupRow, i < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
+            >
+              <View style={{ flex: 1, paddingVertical: 10 }}>
+                <Text style={[styles.rowText, { color: colors.text }]}>{label}</Text>
+                <Text style={[styles.groupDetail, { color: colors.muted, fontSize: 12 }]}>{detail}</Text>
+              </View>
+              <Switch
+                value={notifGranted && !!notifPrefs?.[kind]}
+                onValueChange={(v) => toggleNotif(kind, v)}
+                trackColor={{ false: '#D6D0C8', true: '#34C759' }}
+                accessibilityLabel={label}
+              />
+            </View>
+          ))}
         </View>
 
         {/* Activity */}
@@ -392,10 +426,10 @@ export default function ProfileScreen() {
               style={styles.upgradeRow}
             >
               <View style={styles.rowLeft}>
-                <Sparkles size={18} color="#FFFFFF" strokeWidth={1.8} />
+                <Sparkles size={18} color="#1C1405" strokeWidth={1.8} />
                 <Text style={styles.upgradeRowText}>Upgrade to Premium</Text>
               </View>
-              <ChevronRight size={18} color="rgba(255,255,255,0.6)" strokeWidth={1.8} />
+              <ChevronRight size={18} color="rgba(28,20,5,0.55)" strokeWidth={1.8} />
             </LinearGradient>
           </TouchableOpacity>
         ) : (
@@ -414,28 +448,35 @@ export default function ProfileScreen() {
             <ChevronRight size={18} color={isDark ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.5)'} strokeWidth={1.8} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity
-          style={[styles.navRow, { backgroundColor: colors.card, borderColor: colors.border, marginBottom: 4 }]}
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/saved'); }}
-          activeOpacity={0.7}
-        >
-          <View style={styles.rowLeft}>
-            <Bookmark size={18} color={colors.muted} strokeWidth={1.8} />
-            <Text style={[styles.rowText, { color: colors.text }]}>Saved Articles</Text>
-          </View>
-          <ChevronRight size={18} color={colors.muted} strokeWidth={1.8} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.navRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/history'); }}
-          activeOpacity={0.7}
-        >
-          <View style={styles.rowLeft}>
-            <Clock size={18} color={colors.muted} strokeWidth={1.8} />
-            <Text style={[styles.rowText, { color: colors.text }]}>History</Text>
-          </View>
-          <ChevronRight size={18} color={colors.muted} strokeWidth={1.8} />
-        </TouchableOpacity>
+        <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          {[
+            { Icon: Bookmark, label: 'Saved', onPress: () => router.push('/saved') },
+            { Icon: Clock, label: 'History', onPress: () => router.push('/history') },
+            {
+              Icon: SlidersHorizontal,
+              label: 'Topics',
+              detail: topicCount === null ? undefined : `${topicCount} selected`,
+              onPress: () => router.push('/(tabs)/curate'),
+            },
+          ].map(({ Icon, label, detail, onPress }, i, arr) => (
+            <TouchableOpacity
+              key={label}
+              style={[styles.groupRow, i < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onPress(); }}
+              activeOpacity={0.6}
+              accessibilityRole="button"
+            >
+              <View style={styles.rowLeft}>
+                <Icon size={18} color={colors.muted} strokeWidth={1.8} />
+                <Text style={[styles.rowText, { color: colors.text }]}>{label}</Text>
+              </View>
+              <View style={styles.rowLeft}>
+                {detail && <Text style={[styles.groupDetail, { color: colors.muted }]}>{detail}</Text>}
+                <ChevronRight size={18} color={colors.muted} strokeWidth={1.8} />
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
 
         {/* Feedback */}
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>FEEDBACK</Text>
@@ -678,6 +719,15 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  statsRow: { flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 12 },
+  statTile: { flex: 1, borderWidth: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 12, gap: 2 },
+  statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  statFlame: { width: 20, height: 22 },
+  statValue: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  statLabel: { fontSize: 12, fontWeight: '500' },
+  group: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  groupRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 52 },
+  groupDetail: { fontSize: 14 },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -698,9 +748,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pageTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    ...type.display,
     marginBottom: 4,
   },
   pageSubtitle: {
@@ -847,7 +895,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   upgradeRowText: {
-    color: '#FFFFFF',
+    color: '#1C1405',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -906,24 +954,6 @@ const styles = StyleSheet.create({
   rowText: {
     fontSize: 15,
     fontWeight: '600',
-  },
-  toggle: {
-    width: 48,
-    height: 24,
-    borderRadius: 12,
-    padding: 4,
-    justifyContent: 'center',
-  },
-  toggleThumb: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
   },
   signOutBtn: {
     marginTop: 24,

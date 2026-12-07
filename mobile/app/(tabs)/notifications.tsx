@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { type, space, radius } from '../../constants/design';
 import { Text, View, FlatList, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import { useAuth } from '@clerk/clerk-expo';
 import { useFocusEffect } from 'expo-router';
@@ -8,11 +9,18 @@ import { useTheme } from '../../theme';
 import { ALL_CATEGORIES } from '../../constants/categories';
 import { Category } from '../../types';
 import { getLivePredictions, LivePrediction } from '../../services/predictions';
+import { recordChoiceAndGetResults } from '../../services/feed';
+import { rememberVote } from '../../services/engagement';
+import * as Haptics from 'expo-haptics';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
+import PressableScale from '../../components/ui/PressableScale';
+import { timeAgo, displaySource } from '../../lib/format';
 
+// One brand colour for every question kicker; the label text says which kind it is.
 const PRED_COLORS: Record<string, string> = {
-  prediction: '#7B61FF',
-  versus: '#FF6B6B',
-  opinion: '#FFB347',
+  prediction: '#E8960F',
+  versus: '#E8960F',
+  opinion: '#E8960F',
 };
 
 function catLabel(cat: string): string {
@@ -24,115 +32,121 @@ function getLabels(type: string, a: string, b: string): { a: string; b: string }
   return { a, b };
 }
 
-function timeAgo(dateStr: string): string {
-  const diff = (Date.now() - new Date(dateStr).getTime()) / 1000;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
-}
-
-// ─── Single option row (label + bar + pill) ──────────────────────────────────
-function OptionRow({
-  label,
-  pct,
-  barColor,
-  isDark,
-}: {
-  label: string;
-  pct: number;
-  barColor: string;
-  isDark: boolean;
+// ─── Option row: label, thin bar, plain percentage (not a button) ─────────────
+function OptionRow({ label, pct, color, isDark, show }: {
+  label: string; pct: number; color: string; isDark: boolean; show: boolean;
 }) {
-  const textColor = isDark ? '#FFFFFF' : '#000000';
+  const textColor = isDark ? '#FFFFFF' : '#111111';
   const barBg = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
-
   return (
     <View style={optStyles.row}>
       <View style={optStyles.labelWrap}>
-        <Text style={[optStyles.label, { color: textColor }]} numberOfLines={1}>
-          {label}
-        </Text>
+        <Text style={[optStyles.label, { color: textColor }]} numberOfLines={1}>{label}</Text>
         <View style={[optStyles.barTrack, { backgroundColor: barBg }]}>
-          <View style={[optStyles.barFill, { width: `${pct}%` as any, backgroundColor: barColor }]} />
+          {show && <View style={[optStyles.barFill, { width: `${pct}%` as any, backgroundColor: color }]} />}
         </View>
       </View>
-      <View style={[optStyles.pill, { borderColor: barColor }]}>
-        <Text style={[optStyles.pillText, { color: barColor }]}>{pct}%</Text>
-      </View>
+      <Text style={[optStyles.pct, { color: show ? color : barBg }]}>{show ? `${pct}%` : '–'}</Text>
     </View>
   );
 }
 
 const optStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  labelWrap: {
-    flex: 1,
-    gap: 6,
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  barTrack: {
-    height: 3,
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: 3,
-    borderRadius: 2,
-  },
-  pill: {
-    borderWidth: 1.5,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    minWidth: 66,
-    alignItems: 'center',
-  },
-  pillText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  labelWrap: { flex: 1, gap: 6 },
+  label: { fontSize: 15, fontWeight: '600' },
+  barTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  barFill: { height: 4, borderRadius: 2 },
+  pct: { fontSize: 17, fontWeight: '800', minWidth: 48, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });
 
-// ─── Prediction card ──────────────────────────────────────────────────────────
+// ─── Prediction card: vote inline, then see the split (same rule as the feed) ──
 function PredictionCard({ pred, isDark }: { pred: LivePrediction; isDark: boolean }) {
+  const { getToken, userId } = useAuth();
   const { a: labelA, b: labelB } = getLabels(pred.type, pred.option_a, pred.option_b);
-  const predColor = PRED_COLORS[pred.type] ?? '#7B61FF';
-  const cardBg = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)';
-  const cardBorder = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)';
-  const primaryText = isDark ? '#FFFFFF' : '#000000';
-  const mutedColor = isDark ? 'rgba(255,255,255,0.38)' : 'rgba(0,0,0,0.38)';
-  const dividerColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)';
+  const predColor = PRED_COLORS[pred.type] ?? '#E8960F';
+  const optColor = pred.type === 'prediction' ? { a: '#22C55E', b: '#F43F5E' } : { a: '#38BDF8', b: '#A78BFA' };
+  const cardBg = isDark ? 'rgba(255,255,255,0.05)' : '#FFFFFF';
+  const cardBorder = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.06)';
+  const primaryText = isDark ? '#FFFFFF' : '#111111';
+  const mutedColor = isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.45)';
+
+  const [chosen, setChosen] = useState<'a' | 'b' | null>(pred.myChoice ?? null);
+  const [res, setRes] = useState({ a: pred.pctA, b: pred.pctB, total: pred.totalVotes });
+  const [voting, setVoting] = useState<'a' | 'b' | null>(null);
+
+  const vote = async (choice: 'a' | 'b') => {
+    if (chosen || voting || !userId) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setVoting(choice);
+    try {
+      const token = await getToken({ template: 'supabase' });
+      const r = await recordChoiceAndGetResults(token, userId, pred.id, choice);
+      rememberVote(pred.id, r.effectiveChoice);
+      setRes({ a: r.pctA, b: r.pctB, total: r.total });
+      setChosen(r.effectiveChoice);
+      // Keep the tab's cached list in step, so switching tabs doesn't "un-vote" it.
+      Object.assign(pred, { myChoice: r.effectiveChoice, pctA: r.pctA, pctB: r.pctB, totalVotes: r.total });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+    setVoting(null);
+  };
+
+  const leaderA = res.a >= res.b;
+  const voted = chosen !== null;
 
   return (
     <View style={[cardStyles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-      {/* Type badge */}
-      <View style={[cardStyles.badge, { backgroundColor: predColor + '20', borderColor: predColor + '55' }]}>
-        <Text style={[cardStyles.badgeText, { color: predColor }]}>{pred.type.toUpperCase()}</Text>
+      <View style={cardStyles.kicker}>
+        <View style={[cardStyles.dot, { backgroundColor: predColor }]} />
+        <Text style={[type.overline, { color: predColor }]}>{pred.type === 'opinion' ? 'Your take' : pred.type === 'prediction' ? 'Poll' : 'Versus'}</Text>
       </View>
 
-      {/* Question */}
-      <Text style={[cardStyles.question, { color: primaryText }]}>{pred.question}</Text>
-
-      {/* Options */}
-      <View style={cardStyles.options}>
-        <OptionRow label={labelA} pct={pred.pctA} barColor="#22C55E" isDark={isDark} />
-        <OptionRow label={labelB} pct={pred.pctB} barColor="#EF4444" isDark={isDark} />
+      <View style={cardStyles.headRow}>
+        <Text style={[type.title, cardStyles.question, { color: primaryText }]}>{pred.question}</Text>
+        {voted && res.total > 0 && (
+          <Reanimated.View entering={FadeIn.duration(250)} style={cardStyles.lead}>
+            <Text style={[cardStyles.leadPct, { color: leaderA ? optColor.a : optColor.b }]}>{leaderA ? res.a : res.b}%</Text>
+            <Text style={[type.caption, { color: mutedColor }]} numberOfLines={1}>{leaderA ? labelA : labelB}</Text>
+          </Reanimated.View>
+        )}
       </View>
 
-      {/* Footer */}
-      <View style={[cardStyles.footer, { borderTopColor: dividerColor }]}>
-        <Text style={[cardStyles.footerText, { color: mutedColor }]}>
-          {pred.news_card_source} · {timeAgo(pred.news_card_published_at)}
+      {voted ? (
+        <Reanimated.View entering={FadeIn.duration(250)} style={cardStyles.options}>
+          <OptionRow label={(chosen === 'a' ? '✓ ' : '') + labelA} pct={res.a} color={optColor.a} isDark={isDark} show />
+          <OptionRow label={(chosen === 'b' ? '✓ ' : '') + labelB} pct={res.b} color={optColor.b} isDark={isDark} show />
+        </Reanimated.View>
+      ) : (
+        <View style={cardStyles.voteRow}>
+          {(['a', 'b'] as const).map((k) => (
+            <PressableScale
+              key={k}
+              scaleTo={0.98}
+              style={[cardStyles.votePill, { borderColor: optColor[k] + '80' }]}
+              onPress={() => vote(k)}
+              disabled={!!voting}
+              accessibilityRole="button"
+              accessibilityLabel={`Vote ${k === 'a' ? labelA : labelB}`}
+            >
+              {voting === k
+                ? <ActivityIndicator size="small" color={optColor[k]} />
+                : <Text style={[type.callout, { color: primaryText, textAlign: 'center' }]} numberOfLines={2}>{k === 'a' ? labelA : labelB}</Text>}
+            </PressableScale>
+          ))}
+        </View>
+      )}
+
+      <View style={cardStyles.footer}>
+        <Text style={[type.caption, { color: mutedColor }]}>
+          {displaySource(pred.news_card_source)} · {timeAgo(pred.news_card_published_at)}
         </Text>
-        <Text style={[cardStyles.footerText, { color: mutedColor }]}>
-          {pred.totalVotes.toLocaleString()} {pred.totalVotes === 1 ? 'vote' : 'votes'}
+        <Text style={[type.caption, { color: mutedColor }]}>
+          {voted
+            ? `${res.total.toLocaleString()} ${res.total === 1 ? 'vote' : 'votes'}`
+            : res.total > 0 ? 'Vote to see the split' : 'Be the first to vote'}
         </Text>
       </View>
     </View>
@@ -140,46 +154,17 @@ function PredictionCard({ pred, isDark }: { pred: LivePrediction; isDark: boolea
 }
 
 const cardStyles = StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
-    marginBottom: 12,
-    gap: 14,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  badgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  question: {
-    fontSize: 17,
-    fontWeight: '800',
-    lineHeight: 23,
-    marginTop: -4,
-  },
-  options: {
-    gap: 14,
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: -2,
-  },
-  footerText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
+  card: { borderRadius: radius.xl, borderWidth: 1, padding: space.lg, marginBottom: space.sm, gap: space.md },
+  kicker: { flexDirection: 'row', alignItems: 'center' },
+  dot: { width: 7, height: 7, borderRadius: 4, marginRight: 6 },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginTop: -space.xs },
+  question: { flex: 1, fontSize: 19, lineHeight: 24 },
+  lead: { alignItems: 'flex-end', maxWidth: 90 },
+  leadPct: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  options: { gap: space.sm },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  voteRow: { flexDirection: 'row', gap: space.xs },
+  votePill: { flex: 1, borderWidth: 1.5, borderRadius: radius.pill, minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
 });
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
@@ -218,7 +203,7 @@ export default function NotificationsScreen() {
     (async () => {
       try {
         const token = await getToken({ template: 'supabase' });
-        const data = await getLivePredictions(token, activeTab === 'all' ? null : activeTab);
+        const data = await getLivePredictions(token, activeTab === 'all' ? null : activeTab, userId);
         if (cancelled) return;
         cache.current.set(activeTab, data);
         setPredictions(data);
@@ -238,7 +223,7 @@ export default function NotificationsScreen() {
       (async () => {
         try {
           const token = await getToken({ template: 'supabase' });
-          const data = await getLivePredictions(token, activeTab === 'all' ? null : activeTab);
+          const data = await getLivePredictions(token, activeTab === 'all' ? null : activeTab, userId);
           if (cancelled) return;
           cache.current.set(activeTab, data);
           setPredictions(data);
@@ -259,7 +244,7 @@ export default function NotificationsScreen() {
       <View style={styles.headerWrap}>
         <Text style={[styles.pageTitle, { color: colors.text }]}>predictions.</Text>
         <Text style={[styles.pageSubtitle, { color: colors.muted }]}>
-          Live predictions from the community
+          See what everyone thinks
         </Text>
       </View>
 
@@ -332,9 +317,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   pageTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    ...type.display,
     marginBottom: 4,
   },
   pageSubtitle: {

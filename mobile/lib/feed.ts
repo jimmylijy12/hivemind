@@ -19,10 +19,13 @@ function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
   return result;
 }
 
+export const SPONSORED_EVERY = 8; // one sponsored card after every 7 stories
+
 export function assembleFeed(
   news: NewsCard[],
   predictions: (Prediction & { news_card: NewsCard })[],
-  seed: number
+  seed: number,
+  { includeSponsored = true }: { includeSponsored?: boolean } = {}
 ): FeedCard[] {
   if (news.length === 0) return [];
 
@@ -45,13 +48,20 @@ export function assembleFeed(
     }
   }
 
-  // Replace every 8th slot (index 7, 15, 23…) with a sponsored card
-  const sponsoredCycle = shuffleWithSeed(SPONSORED_CARDS, seed);
-  let sponsoredIdx = 0;
-  for (let i = 7; i < deck.length; i += 8) {
-    deck[i] = { type: 'sponsored', data: sponsoredCycle[sponsoredIdx % sponsoredCycle.length] };
-    sponsoredIdx++;
-  }
+  if (!includeSponsored || SPONSORED_CARDS.length === 0) return deck;
 
-  return deck;
+  // Insert (not replace) a sponsored card after every 7 stories, so no story is lost.
+  // Previously the 8th story was overwritten, and subscribers (who filter sponsored
+  // cards out) never saw those stories at all.
+  const sponsoredCycle = shuffleWithSeed(SPONSORED_CARDS, seed);
+  const out: FeedCard[] = [];
+  let sponsoredIdx = 0;
+  deck.forEach((card, i) => {
+    out.push(card);
+    if ((i + 1) % (SPONSORED_EVERY - 1) === 0 && i < deck.length - 1) {
+      out.push({ type: 'sponsored', data: sponsoredCycle[sponsoredIdx % sponsoredCycle.length] });
+      sponsoredIdx++;
+    }
+  });
+  return out;
 }

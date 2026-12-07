@@ -1,18 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Text, View, TextInput, TouchableOpacity, FlatList, StyleSheet, Modal, Platform, ActivityIndicator, Animated, PanResponder, useWindowDimensions, Keyboard } from 'react-native';
-import { X, Send } from 'lucide-react-native';
+import { Text, View, TextInput, TouchableOpacity, FlatList, StyleSheet, Modal, Platform, ActivityIndicator, Animated, PanResponder, useWindowDimensions, Keyboard, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { X, Send, MoreHorizontal } from 'lucide-react-native';
 import { useAuth, useUser } from '@clerk/clerk-expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Reanimated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useTheme } from '../theme';
-import { fetchComments, addComment, Comment } from '../services/comments';
+import { fetchComments, addComment, deleteComment, reportComment, containsObjectionable, Comment } from '../services/comments';
+import { timeAgo as relTime } from '../lib/format';
 
-function timeAgo(dateStr: string): string {
-  const diff = (Date.now() - new Date(dateStr).getTime()) / 1000;
-  if (diff < 60) return `${Math.floor(diff)}s`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
-  return `${Math.floor(diff / 86400)}d`;
-}
+const timeAgo = (d: string) => relTime(d, '');
+const blockedKey = (uid: string) => `hivemind-blocked-${uid}`;
 
 interface Props {
   cardId: string | null;
@@ -32,34 +30,34 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
   const [newText, setNewText] = useState('');
   const [sending, setSending] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [blocked, setBlocked] = useState<Set<string>>(new Set());
+
+  // Users this person has blocked: their comments are hidden everywhere.
+  useEffect(() => {
+    if (!userId) return;
+    AsyncStorage.getItem(blockedKey(userId))
+      .then((raw) => raw && setBlocked(new Set(JSON.parse(raw) as string[])))
+      .catch(() => {});
+  }, [userId]);
   const inputRef = useRef<TextInput>(null);
 
   const dragY = useRef(new Animated.Value(0)).current;
-  // kbPadding adds bottom padding to the inner container so only the input bar
-  // lifts above the keyboard — the sheet itself does not move.
-  const kbPadding = useRef(new Animated.Value(0)).current;
+  // Bottom padding tracks the keyboard frame-by-frame on the UI thread, so only the
+  // input bar lifts above the keyboard (the sheet itself does not move).
+  const keyboard = useAnimatedKeyboard();
+  const kbStyle = useAnimatedStyle(() => ({ paddingBottom: keyboard.height.value }));
 
   useEffect(() => {
     const showSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
       (e) => {
         setKeyboardVisible(true);
-        Animated.timing(kbPadding, {
-          toValue: e.endCoordinates.height,
-          duration: e.duration ?? 250,
-          useNativeDriver: false,
-        }).start();
       },
     );
     const hideSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
       (e) => {
         setKeyboardVisible(false);
-        Animated.timing(kbPadding, {
-          toValue: 0,
-          duration: e.duration ?? 250,
-          useNativeDriver: false,
-        }).start();
       },
     );
     return () => { showSub.remove(); hideSub.remove(); };
@@ -125,6 +123,10 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
   const handleSend = async () => {
     const text = newText.trim();
     if (!text || !cardId || !userId || sending) return;
+    if (containsObjectionable(text)) {
+      Alert.alert('Comment not posted', 'Please keep comments respectful. Remove offensive language and try again.');
+      return;
+    }
     setSending(true);
     try {
       const token = await getToken({ template: 'supabase' });
@@ -142,9 +144,61 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
     setSending(false);
   };
 
+  const blockUser = async (c: Comment) => {
+    if (!userId) return;
+    const next = new Set(blocked);
+    next.add(c.user_id);
+    setBlocked(next);
+    try { await AsyncStorage.setItem(blockedKey(userId), JSON.stringify(Array.from(next))); } catch {}
+    Alert.alert('User blocked', `You won't see comments from ${c.username} anymore.`);
+  };
+
+  const submitReport = async (c: Comment, reason: string) => {
+    if (!userId || !cardId) return;
+    const token = await getToken({ template: 'supabase' });
+    const ok = await reportComment(token, userId, c, cardId, reason);
+    // Hide it for the reporter right away.
+    setComments((prev) => prev.filter((x) => x.id !== c.id));
+    Alert.alert(ok ? 'Thanks for reporting' : 'Report failed', ok
+      ? 'Our team will review this comment within 24 hours.'
+      : 'Please try again.');
+  };
+
+  const openCommentMenu = (c: Comment) => {
+    if (c.user_id === userId) {
+      Alert.alert('Your comment', undefined, [
+        {
+          text: 'Delete', style: 'destructive', onPress: async () => {
+            const token = await getToken({ template: 'supabase' });
+            if (await deleteComment(token, userId!, c.id)) {
+              setComments((prev) => prev.filter((x) => x.id !== c.id));
+            }
+          },
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+      return;
+    }
+    Alert.alert(c.username, undefined, [
+      {
+        text: 'Report comment', onPress: () => Alert.alert('Why are you reporting this?', undefined, [
+          { text: 'Harassment or hate', onPress: () => submitReport(c, 'harassment') },
+          { text: 'Spam or scam', onPress: () => submitReport(c, 'spam') },
+          { text: 'Misinformation', onPress: () => submitReport(c, 'misinformation') },
+          { text: 'Something else', onPress: () => submitReport(c, 'other') },
+          { text: 'Cancel', style: 'cancel' },
+        ]),
+      },
+      { text: `Block ${c.username}`, style: 'destructive', onPress: () => blockUser(c) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const visibleComments = comments.filter((c) => !blocked.has(c.user_id));
+
   const renderComment = ({ item }: { item: Comment }) => (
     <View style={[styles.commentRow, { borderBottomColor: borderColor }]}>
-      <View style={[styles.commentAvatar, { backgroundColor: '#7B61FF' }]}>
+      <View style={[styles.commentAvatar, { backgroundColor: '#E8960F' }]}>
         <Text style={styles.commentAvatarText}>
           {item.username.charAt(0).toUpperCase()}
         </Text>
@@ -162,6 +216,15 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
           {item.content}
         </Text>
       </View>
+      <TouchableOpacity
+        onPress={() => openCommentMenu(item)}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        accessibilityRole="button"
+        accessibilityLabel={item.user_id === userId ? 'Comment options' : `Report or block ${item.username}`}
+        style={styles.moreBtn}
+      >
+        <MoreHorizontal size={18} color={secondaryText} />
+      </TouchableOpacity>
     </View>
   );
 
@@ -182,7 +245,7 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
             { height: screenHeight * 0.65, backgroundColor: bg, transform: [{ translateY: dragY }] },
           ]}
         >
-          <Animated.View style={[styles.kav, { paddingBottom: kbPadding }]}>
+          <Reanimated.View style={[styles.kav, kbStyle]}>
             {/* Handle + Header — drag zone */}
             <View
               {...panResponder.panHandlers}
@@ -190,7 +253,7 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
             >
               <View style={styles.dragHandle} />
               <Text style={[styles.headerTitle, { color: primaryText }]}>
-                {comments.length > 0 ? `${comments.length} Comments` : 'Comments'}
+                {visibleComments.length > 0 ? `${visibleComments.length} Comment${visibleComments.length === 1 ? '' : 's'}` : 'Comments'}
               </Text>
               <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
                 <X size={20} color={secondaryText} strokeWidth={2} />
@@ -200,11 +263,11 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
             {/* Comment list */}
             {loading ? (
               <View style={styles.centered}>
-                <ActivityIndicator color="#7B61FF" />
+                <ActivityIndicator color="#E8960F" />
               </View>
             ) : (
               <FlatList
-                data={comments}
+                data={visibleComments}
                 renderItem={renderComment}
                 keyExtractor={(item) => item.id}
                 showsVerticalScrollIndicator={false}
@@ -240,13 +303,13 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
                 activeOpacity={0.75}
               >
                 {sending ? (
-                  <ActivityIndicator size="small" color="#7B61FF" />
+                  <ActivityIndicator size="small" color="#E8960F" />
                 ) : (
-                  <Send size={20} color="#7B61FF" strokeWidth={2} />
+                  <Send size={20} color="#E8960F" strokeWidth={2} />
                 )}
               </TouchableOpacity>
             </View>
-          </Animated.View>
+          </Reanimated.View>
         </Animated.View>
       </View>
     </Modal>
@@ -257,6 +320,11 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
+  },
+  moreBtn: {
+    paddingLeft: 8,
+    paddingTop: 2,
+    alignSelf: 'flex-start',
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,

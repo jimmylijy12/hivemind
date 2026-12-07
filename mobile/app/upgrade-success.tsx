@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { type } from '../constants/design';
 import { View, Text, StyleSheet, Animated, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,31 +41,31 @@ export default function UpgradeSuccessScreen() {
         {/* Animated check circle */}
         <Animated.View style={[styles.iconWrap, { transform: [{ scale }] }]}>
           <LinearGradient
-            colors={ACCENT_GRADIENT as unknown as string[]}
+            colors={ACCENT_GRADIENT}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.iconGradient}
           >
-            <Check size={44} color="#fff" strokeWidth={3} />
+            <Check size={44} color="#1C1405" strokeWidth={3} />
           </LinearGradient>
         </Animated.View>
 
         <Text style={[styles.title, { color: textColor }]}>Welcome to HiveMind Premium!</Text>
         <Text style={[styles.subtitle, { color: mutedColor }]}>
-          You now have unlimited cards, no ads, and access to every prediction every day.
+          No daily limit, no promo cards, and 50 Ask questions a day. Thanks for supporting HiveMind.
         </Text>
 
         {/* Perks list */}
         <View style={styles.perks}>
           {[
             'Unlimited daily cards',
-            'No sponsored interruptions',
-            'Vote on every prediction',
-            'More personalised feed',
+            'No promo cards',
+            '50 questions a day with Ask',
+            'Supporting an independent news app',
           ].map((perk) => (
             <View key={perk} style={styles.perkRow}>
               <LinearGradient
-                colors={ACCENT_GRADIENT as unknown as string[]}
+                colors={ACCENT_GRADIENT}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.perkDot}
@@ -86,7 +87,7 @@ export default function UpgradeSuccessScreen() {
           style={styles.ctaBtn}
         >
           <LinearGradient
-            colors={ACCENT_GRADIENT as unknown as string[]}
+            colors={ACCENT_GRADIENT}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.ctaGradient}
@@ -122,10 +123,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 28,
-    fontWeight: '800',
+    ...type.display,
     textAlign: 'center',
-    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 15,
@@ -165,7 +164,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ctaBtnText: {
-    color: '#fff',
+    color: '#1C1405',
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: 0.2,
