@@ -1,0 +1,38 @@
+# Runs the HiveMind news pipeline on a schedule.
+# Secrets (repo Settings → Secrets and variables → Actions):
+#   ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_KEY, UNSPLASH_ACCESS_KEY
+name: News pipeline
+
+on:
+  schedule:
+    # Every 8 hours (UTC). Cost scales with new articles (~$0.012 each), not with runs.
+    - cron: "15 */8 * * *"
+  workflow_dispatch: {}   # "Run workflow" button for manual runs
+
+# Never run two at once (a slow Batch API run must not overlap the next).
+concurrency:
+  group: news-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90   # batches usually finish in minutes; this is a safety net
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Run pipeline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+        run: python pipeline.py
