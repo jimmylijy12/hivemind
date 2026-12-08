@@ -12,10 +12,11 @@ import CombinedCard from '../components/cards/CombinedCard';
 import NewsCardComponent from '../components/cards/NewsCard';
 import SponsoredCard from '../components/cards/SponsoredCard';
 import PaywallModal from '../components/PaywallModal';
+import { FREE_DAILY_LIMIT, isPremium, loadCountedIds, markCounted, unmarkCounted, isCountedSync } from '../services/dailyLimit';
+import { prefetchEngagement } from '../services/engagement';
 import CommentsSheet from '../components/CommentsSheet';
 
 const SCREEN_H = Dimensions.get('window').height;
-const FREE_DAILY_LIMIT = 10;
 
 export default function FeedResultsScreen() {
   const { query, cardId } = useLocalSearchParams<{ query?: string; cardId?: string }>();
@@ -36,7 +37,6 @@ export default function FeedResultsScreen() {
   const paywallCardIndexRef = useRef(0);
   const currentCardIndexRef = useRef(0);
   const cardsRef = useRef<FeedCard[]>([]);
-  const countedIds = useRef<Set<string>>(new Set());
   const lastSeenIndexRef = useRef(0);
   const feedRef = useRef<FlatList>(null);
   const userIdRef = useRef<string | null | undefined>(userId);
@@ -64,9 +64,10 @@ export default function FeedResultsScreen() {
           });
           if (found >= 0) idx = found;
         }
+        await Promise.all([prefetchEngagement(token, userId, results), loadCountedIds(userId)]);
         setCards(results);
         setInitialIndex(idx);
-        if (profile && !profile.is_subscribed && effectiveDailyCount(profile) >= FREE_DAILY_LIMIT) {
+        if (profile && !isPremium(profile) && effectiveDailyCount(profile) >= FREE_DAILY_LIMIT) {
           paywallLockedRef.current = true;
           setPaywallOpen(true);
         }
@@ -98,7 +99,7 @@ export default function FeedResultsScreen() {
   const handleMomentumScrollEnd = useCallback(async () => {
     const profile = profileRef.current;
     const uid = userIdRef.current;
-    if (!profile || !uid || profile.is_subscribed) return;
+    if (!profile || !uid || isPremium(profile)) return;
     const idx = currentCardIndexRef.current;
     const card = cardsRef.current[idx];
     const cardId = card
@@ -110,7 +111,7 @@ export default function FeedResultsScreen() {
     if (paywallLockedRef.current) {
       // Already-seen (counted) cards and sponsored slots are free to browse;
       // only advancing to a new/unseen card triggers the paywall.
-      const isSeen = cardId == null || countedIds.current.has(cardId);
+      const isSeen = cardId == null || isCountedSync(uid, cardId);
       if (isSeen) { lastSeenIndexRef.current = idx; return; }
       feedRef.current?.scrollToIndex({ index: lastSeenIndexRef.current, animated: true });
       setPaywallOpen(true);
@@ -119,8 +120,8 @@ export default function FeedResultsScreen() {
 
     lastSeenIndexRef.current = idx;
     // Sponsored slots and already-counted cards don't consume the daily allowance.
-    if (cardId == null || countedIds.current.has(cardId)) return;
-    countedIds.current.add(cardId);
+    if (cardId == null || isCountedSync(uid, cardId)) return;
+    await markCounted(uid, cardId);
     try {
       const token = await getTokenRef.current({ template: 'supabase' });
       const updated = await incrementCardCount(token, uid, profile);
@@ -131,7 +132,7 @@ export default function FeedResultsScreen() {
         setPaywallOpen(true);
       }
     } catch {
-      countedIds.current.delete(cardId);
+      unmarkCounted(uid, cardId);
     }
   }, []);
 
@@ -149,11 +150,15 @@ export default function FeedResultsScreen() {
         <FlatList
           ref={feedRef}
           data={cards}
-          keyExtractor={(_, i) => `res-${i}`}
+          keyExtractor={(item, i) => (item.type === 'combined' ? item.data.news.id : item.type === 'news' ? item.data.id : `sp-${i}`)}
           pagingEnabled
           showsVerticalScrollIndicator={false}
           initialScrollIndex={initialIndex}
           getItemLayout={(_, index) => ({ length: SCREEN_H, offset: SCREEN_H * index, index })}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
+          windowSize={5}
+          removeClippedSubviews
           onViewableItemsChanged={onViewableChanged.current}
           viewabilityConfig={viewabilityConfig.current}
           onMomentumScrollEnd={handleMomentumScrollEnd}

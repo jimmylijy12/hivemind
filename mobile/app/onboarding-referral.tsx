@@ -221,15 +221,15 @@ export default function OnboardingReferralScreen() {
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
           <TouchableOpacity
-            style={[styles.confirmBtn, { opacity: canContinue && !loading ? 1 : 0.35 }]}
+            style={[styles.confirmBtn, { backgroundColor: colors.text, opacity: canContinue && !loading ? 1 : 0.35 }]}
             onPress={handleContinue}
             disabled={!canContinue || loading}
             activeOpacity={0.8}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={colors.bg} />
             ) : (
-              <Text style={styles.confirmBtnText}>Let's go →</Text>
+              <Text style={[styles.confirmBtnText, { color: colors.bg }]}>Let's go →</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   confirmBtn: {
-    borderRadius: 16,
+    borderRadius: 999,
     paddingVertical: 17,
     alignItems: 'center',
     backgroundColor: '#0E0E12',

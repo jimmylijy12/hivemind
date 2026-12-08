@@ -5,9 +5,10 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Home, SlidersHorizontal, Search, TrendingUp, User } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { motion } from '../../constants/design';
 import { useTheme } from '../../theme';
 
-const ACTIVE_COLOR = '#38B2AC';
 
 // Shared ref — tab screens read this to determine slide-in direction
 export const tabDirectionRef = { value: 0 };
@@ -35,9 +36,22 @@ export function useTabEntranceAnimation(): Animated.Value {
   return translateX;
 }
 
+/** Tab icon that springs up slightly when its tab becomes active. UI-thread only. */
+function TabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+  const scale = useSharedValue(1);
+  const first = useRef(true);
+  React.useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (focused) scale.value = withSequence(withTiming(0.86, { duration: 80 }), withSpring(1, motion.springPop));
+  }, [focused]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return <Reanimated.View style={style}>{children}</Reanimated.View>;
+}
+
 function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
+  const ACTIVE_COLOR = colors.brand;
 
   const bgColor = isDark ? '#0E0E0E' : '#FFFFFF';
   const separatorColor = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)';
@@ -83,9 +97,14 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               onPress={onPress}
               style={styles.tab}
               activeOpacity={0.65}
+              accessibilityRole="tab"
+              accessibilityLabel={title}
+              accessibilityState={{ selected: isFocused }}
             >
-              {options.tabBarIcon?.({ focused: isFocused, color, size: 24 })}
-              <Text style={[styles.label, { color }]} numberOfLines={1}>
+              <TabIcon focused={isFocused}>
+                {options.tabBarIcon?.({ focused: isFocused, color, size: 24 })}
+              </TabIcon>
+              <Text maxFontSizeMultiplier={1.3} style={[styles.label, { color }]} numberOfLines={1}>
                 {title}
               </Text>
             </TouchableOpacity>
@@ -116,8 +135,8 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   label: {
-    fontSize: 10,
-    fontWeight: '500',
+    fontSize: 10.5,
+    fontWeight: '600',
     letterSpacing: 0.1,
   },
 });

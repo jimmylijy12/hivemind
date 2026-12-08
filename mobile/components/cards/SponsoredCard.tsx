@@ -1,108 +1,89 @@
-import React from 'react';
-import { Text, View, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import React, { memo } from 'react';
+import { Text, View, StyleSheet, Linking, Share } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BRAND, useTheme } from '../../theme';
 import { SponsoredCard as SponsoredCardType } from '../../types';
+import { radius, space, type } from '../../constants/design';
+import PressableScale from '../ui/PressableScale';
+import { cardLayout } from './CardParts';
 
-export default function SponsoredCard({ card }: { card: SponsoredCardType }) {
-  const { colors } = useTheme();
+function SponsoredCard({ card }: { card: SponsoredCardType }) {
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const accent = card.accent ?? colors.accent;
+
+  const onPress = () => {
+    const url = card.cta_url;
+    if (!url) return;
+    if (url === 'share:') {
+      Share.share({ message: 'I’m calling the news on HiveMind. Think you can do better? https://www.hivemindnews.xyz' }).catch(() => {});
+    } else if (url.startsWith('/')) {
+      router.push(url as any);
+    } else {
+      Linking.openURL(url).catch(() => {});
+    }
+  };
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card }]}>
-      {/* Image area placeholder */}
-      <View style={[styles.imageArea, { backgroundColor: colors.border }]}>
-        <View style={[styles.sponsoredBadge, { top: insets.top + 64 }]}>
-          <Text style={styles.sponsoredBadgeText}>SPONSORED</Text>
+    <View style={[cardLayout.card, { backgroundColor: colors.bg }]}>
+      <LinearGradient
+        colors={[accent + (isDark ? '55' : '40'), accent + '10']}
+        style={[cardLayout.imageArea, styles.hero]}
+      >
+        {card.emoji ? (
+          <Text style={styles.heroEmoji} maxFontSizeMultiplier={1.1}>{card.emoji}</Text>
+        ) : null}
+        <View style={[styles.badge, { top: insets.top + 66 }]}>
+          <Text style={[type.overline, styles.badgeText]} maxFontSizeMultiplier={1.2}>
+            {card.house ? 'From HiveMind' : 'Sponsored'}
+          </Text>
         </View>
-      </View>
+      </LinearGradient>
 
-      {/* Text panel */}
-      <View style={[styles.textPanel, { backgroundColor: colors.card, paddingBottom: insets.bottom + 80 }]}>
-        <Text style={[styles.source, { color: colors.accent }]} numberOfLines={1}>
+      <View style={[cardLayout.textPanel, styles.panel, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 66 }]}>
+        <Text style={[type.overline, { color: accent }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
           {card.source_name}
         </Text>
-        <Text style={[styles.headline, { color: colors.text }]} numberOfLines={3}>
+        <Text style={[type.headline, { color: colors.text }]} numberOfLines={3} maxFontSizeMultiplier={1.25}>
           {card.headline}
         </Text>
-        <Text style={[styles.body, { color: colors.muted }]} numberOfLines={4}>
+        <Text style={[type.body, styles.body, { color: colors.muted }]} numberOfLines={4} maxFontSizeMultiplier={1.25}>
           {card.body}
         </Text>
-        <TouchableOpacity
-          style={[styles.ctaBtn, { backgroundColor: colors.accent }]}
-          activeOpacity={0.8}
-          onPress={() => card.cta_url && Linking.openURL(card.cta_url)}
+        <PressableScale
+          style={[styles.cta, { backgroundColor: accent }]}
+          haptic
+          onPress={onPress}
+          accessibilityRole={card.cta_url.startsWith('http') ? 'link' : 'button'}
+          accessibilityLabel={card.house ? card.cta_label : `${card.cta_label}, sponsored by ${card.source_name}`}
         >
-          <Text style={styles.ctaText}>{card.cta_label}</Text>
-        </TouchableOpacity>
+          <Text style={[type.callout, { color: card.accent ? BRAND.onHoney : colors.bg }]} maxFontSizeMultiplier={1.2}>
+            {card.cta_label}
+          </Text>
+        </PressableScale>
       </View>
     </View>
   );
 }
 
+export default memo(SponsoredCard);
+
 const styles = StyleSheet.create({
-  card: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  imageArea: {
+  hero: { alignItems: 'center', justifyContent: 'center' },
+  heroEmoji: { fontSize: 96 },
+  badge: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: '54%',
-    overflow: 'hidden',
+    left: space.lg,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    paddingHorizontal: space.sm,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
   },
-  sponsoredBadge: {
-    position: 'absolute',
-    left: 14,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  sponsoredBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  textPanel: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    top: '44%',
-    paddingHorizontal: 18,
-    paddingTop: 20,
-    gap: 10,
-  },
-  source: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  headline: {
-    fontSize: 22,
-    fontWeight: '800',
-    lineHeight: 28,
-    letterSpacing: -0.3,
-  },
-  body: {
-    fontSize: 14,
-    lineHeight: 21,
-    flex: 1,
-  },
-  ctaBtn: {
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  ctaText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
+  badgeText: { color: '#FFFFFF' },
+  panel: { gap: space.sm },
+  body: { flex: 1 },
+  cta: { borderRadius: radius.pill, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
 });

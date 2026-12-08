@@ -6,6 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 interface Props {
   streakCount: number;
   visitedDates: string[];
+  frozenDates?: string[];
+  /** Extra line, e.g. "A streak freeze saved your streak". */
+  note?: string | null;
   onDismiss: () => void;
 }
 
@@ -37,12 +40,14 @@ function addDays(dateStr: string, n: number): string {
 function DayBadge({
   isToday,
   isVisited,
+  isFrozen,
   fillAnim,
   badgeScale,
   checkScale,
 }: {
   isToday: boolean;
   isVisited: boolean;
+  isFrozen?: boolean;
   fillAnim: Animated.Value | null;
   badgeScale: Animated.Value | null;
   checkScale: Animated.Value | null;
@@ -51,9 +56,9 @@ function DayBadge({
     const bg = fillAnim.interpolate({
       inputRange: [0, 0.15, 1],
       outputRange: [
-        'rgba(56,178,172,0)',
-        'rgba(56,178,172,0.2)',
-        'rgba(56,178,172,1)',
+        'rgba(245,165,36,0)',
+        'rgba(245,165,36,0.2)',
+        'rgba(245,165,36,1)',
       ],
     });
     return (
@@ -69,6 +74,13 @@ function DayBadge({
       </Animated.View>
     );
   }
+  if (isFrozen) {
+    return (
+      <View style={[styles.badge, styles.badgeFrozen]} accessibilityLabel="Covered by a streak freeze">
+        <Text style={styles.frozenIcon}>❄️</Text>
+      </View>
+    );
+  }
   if (isVisited) {
     return (
       <View style={[styles.badge, styles.badgeFilled]}>
@@ -79,7 +91,7 @@ function DayBadge({
   return <View style={[styles.badge, styles.badgeEmpty]} />;
 }
 
-export default function StreakBanner({ streakCount, visitedDates, onDismiss }: Props) {
+export default function StreakBanner({ streakCount, visitedDates, frozenDates = [], note, onDismiss }: Props) {
   const insets = useSafeAreaInsets();
 
   // Entry slide-in + exit slide-out (native)
@@ -209,6 +221,7 @@ export default function StreakBanner({ streakCount, visitedDates, onDismiss }: P
   const monday = getMondayOfWeek(today);
   const weekDates = DAY_LABELS.map((_, i) => addDays(monday, i));
   const visitedSet = new Set(visitedDates);
+  const frozenSet = new Set(frozenDates);
 
   return (
     <Animated.View
@@ -237,7 +250,7 @@ export default function StreakBanner({ streakCount, visitedDates, onDismiss }: P
           </View>
           <View style={styles.titleBlock}>
             <Text style={styles.title}>Day {streakCount}</Text>
-            <Text style={styles.subtitle}>of your reading streak</Text>
+            <Text style={styles.subtitle}>{note ?? 'of your reading streak'}</Text>
           </View>
         </View>
 
@@ -255,6 +268,7 @@ export default function StreakBanner({ streakCount, visitedDates, onDismiss }: P
                 <DayBadge
                   isToday={isToday}
                   isVisited={isVisited}
+                  isFrozen={!isVisited && frozenSet.has(dateStr)}
                   fillAnim={isToday ? fillAnim : null}
                   badgeScale={isToday ? badgeScale : null}
                   checkScale={isToday ? checkScale : null}
@@ -269,6 +283,8 @@ export default function StreakBanner({ streakCount, visitedDates, onDismiss }: P
 }
 
 const styles = StyleSheet.create({
+  badgeFrozen: { backgroundColor: 'rgba(125,211,252,0.25)', alignItems: 'center', justifyContent: 'center' },
+  frozenIcon: { fontSize: 13 },
   wrapper: {
     position: 'absolute',
     left: 14,
@@ -352,7 +368,7 @@ const styles = StyleSheet.create({
     color: '#BBBBBB',
   },
   dayLabelToday: {
-    color: '#38B2AC',
+    color: '#F5A524',
     fontWeight: '800',
   },
   badge: {
@@ -366,11 +382,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F0F0',
   },
   badgeFilled: {
-    backgroundColor: '#38B2AC',
+    backgroundColor: '#F5A524',
   },
   badgeToday: {
     borderWidth: 2.5,
-    borderColor: '#38B2AC',
+    borderColor: '#F5A524',
   },
   checkmark: {
     color: '#FFFFFF',

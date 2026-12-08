@@ -112,10 +112,14 @@ export async function getSeenCardIds(
 ): Promise<string[]> {
   if (!userId) return [];
   const client = db(token);
+  // Newest first and bounded: PostgREST silently caps responses at 1,000 rows anyway,
+  // and the feed only considers the newest few hundred stories.
   const { data } = await client
     .from('card_history')
     .select('news_card_id')
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .order('seen_at', { ascending: false })
+    .limit(1000);
   return (data ?? []).map((d: any) => d.news_card_id as string);
 }
 
@@ -126,22 +130,27 @@ export async function getProfile(
   if (!userId) return null;
 
   const client = db(token);
-  const { data } = await client
+  const { data, error } = await client
     .from('profiles')
     .select('*')
     .eq('user_id', userId)
-    .single();
+    .maybeSingle();
+
+  // A network/RLS error is not "new user": throw so callers show an error instead of
+  // sending an existing user back through onboarding.
+  if (error) throw error;
 
   if (!data) {
-    const newProfile: Profile = {
+    // is_subscribed is left to its column default (false): only the RevenueCat webhook
+    // may set it.
+    const newProfile = {
       user_id: userId,
       daily_card_count: 0,
-      is_subscribed: false,
       last_reset_at: new Date().toISOString(),
       onboarding_complete: false,
     };
     await client.from('profiles').insert(newProfile);
-    return newProfile;
+    return { ...newProfile, is_subscribed: false };
   }
 
   return data as Profile;
@@ -224,11 +233,19 @@ export async function updateInterest(
 // stale and will be reset on the next increment. Callers must use this (not the
 // raw daily_card_count) for paywall gating and display, otherwise a user who
 // maxed out on a previous day stays locked and can never trigger the reset.
+/** profiles.last_reset_at is a UTC `timestamp` without zone ("2026-12-08T02:00:00").
+ * Date() would read that as local time, so mark it as UTC first. */
+export function parseUtc(ts: string | null | undefined): Date | null {
+  if (!ts) return null;
+  const s = String(ts).replace(' ', 'T');
+  return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + 'Z');
+}
+
 export function effectiveDailyCount(
   profile: Pick<Profile, 'daily_card_count' | 'last_reset_at'> | null | undefined
 ): number {
   if (!profile) return 0;
-  const lastReset = profile.last_reset_at ? new Date(profile.last_reset_at) : null;
+  const lastReset = parseUtc(profile.last_reset_at);
   const now = new Date();
   const sameDay =
     !!lastReset &&
@@ -247,33 +264,31 @@ export async function incrementCardCount(
 
   const client = db(token);
   const now = new Date();
-  const lastReset = profile.last_reset_at ? new Date(profile.last_reset_at) : null;
+  const lastReset = parseUtc(profile.last_reset_at);
   const sameDay =
     lastReset &&
     lastReset.getFullYear() === now.getFullYear() &&
     lastReset.getMonth() === now.getMonth() &&
     lastReset.getDate() === now.getDate();
 
+  // Counted on the server (count_card_view), so a modified app can't reset it. The
+  // offset makes "today" the user's local day.
+  const { data, error } = await client.rpc('count_card_view', {
+    p_tz_offset_min: -now.getTimezoneOffset(),
+  });
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!error && row) {
+    return { ...profile, daily_card_count: row.daily_card_count, last_reset_at: parseUtc(row.last_reset_at)?.toISOString() ?? null };
+  }
+
+  // Fallback while the migration hasn't run: the old client-side update.
   const newCount = sameDay ? profile.daily_card_count + 1 : 1;
   const updates = {
     daily_card_count: newCount,
     last_reset_at: sameDay ? profile.last_reset_at : now.toISOString(),
   };
-
   await client.from('profiles').update(updates).eq('user_id', userId);
   return { ...profile, ...updates };
-}
-
-export async function resetOnboarding(
-  token: string | null,
-  userId: string
-): Promise<void> {
-  if (!userId) return;
-  const client = db(token);
-  await Promise.all([
-    client.from('profiles').update({ onboarding_complete: false }).eq('user_id', userId),
-    client.from('user_interests').delete().eq('user_id', userId),
-  ]);
 }
 
 export async function saveAgeRange(
@@ -312,133 +327,33 @@ export async function submitFeedback(
   return {};
 }
 
-export async function resetDailyLimit(
-  token: string | null,
-  userId: string
-): Promise<void> {
+/**
+ * Delete everything this user owns in Supabase (best effort, one table at a time so a
+ * missing table doesn't stop the rest). Called before deleting the Clerk account.
+ */
+export async function deleteUserData(token: string | null, userId: string): Promise<void> {
   if (!userId) return;
   const client = db(token);
-  await client
-    .from('profiles')
-    .update({ daily_card_count: 0, last_reset_at: new Date().toISOString() })
-    .eq('user_id', userId);
+  const tables = [
+    'comments', 'likes', 'bookmarks', 'user_responses', 'card_history',
+    'user_interests', 'streak_days', 'feedback', 'profiles',
+  ];
+  for (const table of tables) {
+    try {
+      await client.from(table).delete().eq('user_id', userId);
+    } catch {}
+  }
 }
 
-export async function seedTestData(
+/** Counts for the profile stats row. Head-only count queries: no rows are downloaded. */
+export async function getUserStats(
   token: string | null,
   userId: string
-): Promise<{ error?: string; message?: string }> {
-  if (!userId) return { error: 'Not authenticated' };
-
+): Promise<{ votes: number; read: number }> {
   const client = db(token);
-
-  const n1 = generateUUID();
-  const n2 = generateUUID();
-  const n3 = generateUUID();
-  const n4 = generateUUID();
-  const now = new Date();
-
-  const newsRows = [
-    {
-      id: n1,
-      category: 'ai',
-      headline: 'OpenAI announces next frontier model with unprecedented reasoning',
-      body: 'The new model dramatically outperforms predecessors on multi-step logic, coding, and scientific reasoning benchmarks.',
-      image_url: null,
-      source_name: 'TechCrunch',
-      source_url: 'https://techcrunch.com',
-      published_at: now.toISOString(),
-    },
-    {
-      id: n2,
-      category: 'tech',
-      headline: 'Apple Vision Pro 2 unveiled with 40% thinner design and all-day battery',
-      body: 'The second generation headset features 4K micro-OLED displays and a completely revamped comfort system.',
-      image_url: null,
-      source_name: 'The Verge',
-      source_url: 'https://theverge.com',
-      published_at: new Date(now.getTime() - 3_600_000).toISOString(),
-    },
-    {
-      id: n3,
-      category: 'crypto',
-      headline: 'Bitcoin surpasses $120,000 as institutional demand hits record levels',
-      body: 'Major asset managers reported net inflows of $4.2B into Bitcoin ETFs in a single week.',
-      image_url: null,
-      source_name: 'CoinDesk',
-      source_url: 'https://coindesk.com',
-      published_at: new Date(now.getTime() - 7_200_000).toISOString(),
-    },
-    {
-      id: n4,
-      category: 'politics',
-      headline: '150 nations sign landmark climate treaty with binding 2040 net-zero target',
-      body: 'The agreement includes enforcement mechanisms and a $500B fund for developing nations.',
-      image_url: null,
-      source_name: 'Reuters',
-      source_url: 'https://reuters.com',
-      published_at: new Date(now.getTime() - 10_800_000).toISOString(),
-    },
-  ];
-
-  const { error: newsErr } = await client
-    .from('news_cards')
-    .upsert(newsRows, { onConflict: 'id' });
-  if (newsErr) return { error: `News insert failed: ${newsErr.message}` };
-
-  const future30 = new Date(now.getTime() + 30 * 86_400_000).toISOString().split('T')[0];
-  const future90 = new Date(now.getTime() + 90 * 86_400_000).toISOString().split('T')[0];
-  const future365 = new Date(now.getTime() + 365 * 86_400_000).toISOString().split('T')[0];
-
-  const predRows = [
-    {
-      id: generateUUID(),
-      news_card_id: n1,
-      type: 'versus',
-      question: 'Which AI lab will ship the most capable model by the end of 2025?',
-      option_a: 'OpenAI',
-      option_b: 'Anthropic',
-      resolution_criteria: 'Based on leading public benchmark scores (MMLU, HumanEval).',
-      resolution_source_url: '',
-      resolves_at: future30,
-      status: 'live',
-    },
-    {
-      id: generateUUID(),
-      news_card_id: n2,
-      type: 'prediction',
-      question: 'Will Apple Vision Pro 2 sell more than 500,000 units in its launch year?',
-      option_a: 'Yes',
-      option_b: 'No',
-      resolution_criteria: 'Based on official Apple figures or credible analyst consensus.',
-      resolution_source_url: '',
-      resolves_at: future365,
-      status: 'live',
-    },
-    {
-      id: generateUUID(),
-      news_card_id: n3,
-      type: 'opinion',
-      question: 'Is Bitcoin hitting $120K a sign of healthy market maturity?',
-      option_a: 'Yes — institutions validate it',
-      option_b: "No — it's speculative froth",
-      resolution_criteria: '',
-      resolution_source_url: '',
-      resolves_at: future90,
-      status: 'live',
-    },
-  ];
-
-  const { error: predErr } = await client.from('predictions').insert(predRows);
-  if (predErr) return { error: `Predictions insert failed: ${predErr.message}` };
-
-  return { message: `Inserted ${newsRows.length} news cards + ${predRows.length} predictions` };
-}
-
-function generateUUID(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  const [votes, read] = await Promise.all([
+    client.from('user_responses').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+    client.from('card_history').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+  ]);
+  return { votes: votes.count ?? 0, read: read.count ?? 0 };
 }

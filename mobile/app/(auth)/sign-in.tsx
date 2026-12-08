@@ -58,7 +58,7 @@ export default function SignInScreen() {
         router.replace('/(tabs)');
       }
     } catch (err: any) {
-      console.log('Google SSO error:', JSON.stringify(err, null, 2));
+      if (__DEV__) console.warn('Google SSO error:', err?.errors?.[0]?.message ?? err?.message);
       setError(err.errors?.[0]?.message ?? err.message ?? 'Google sign in failed.');
     } finally {
       setGoogleLoading(false);

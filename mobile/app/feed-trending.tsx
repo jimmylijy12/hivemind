@@ -10,10 +10,11 @@ import { getProfile, incrementCardCount, recordCardSeen, effectiveDailyCount } f
 import { getAllTrendingCards } from '../services/search';
 import NewsCardComponent from '../components/cards/NewsCard';
 import PaywallModal from '../components/PaywallModal';
+import { FREE_DAILY_LIMIT, isPremium, loadCountedIds, markCounted, unmarkCounted, isCountedSync } from '../services/dailyLimit';
+import { prefetchEngagement } from '../services/engagement';
 import CommentsSheet from '../components/CommentsSheet';
 
 const SCREEN_H = Dimensions.get('window').height;
-const FREE_DAILY_LIMIT = 10;
 
 export default function FeedTrendingScreen() {
   const { cardId } = useLocalSearchParams<{ cardId?: string }>();
@@ -34,7 +35,6 @@ export default function FeedTrendingScreen() {
   const paywallCardIndexRef = useRef(0);
   const currentCardIndexRef = useRef(0);
   const cardsRef = useRef<NewsCard[]>([]);
-  const countedIds = useRef<Set<string>>(new Set());
   const lastSeenIndexRef = useRef(0);
   const feedRef = useRef<FlatList>(null);
   const userIdRef = useRef<string | null | undefined>(userId);
@@ -57,9 +57,13 @@ export default function FeedTrendingScreen() {
           const found = fetched.findIndex((c) => c.id === cardId);
           if (found >= 0) idx = found;
         }
+        await Promise.all([
+          prefetchEngagement(token, userId, fetched.map((n) => ({ type: 'news' as const, data: n }))),
+          loadCountedIds(userId),
+        ]);
         setCards(fetched);
         setInitialIndex(idx);
-        if (profile && !profile.is_subscribed && effectiveDailyCount(profile) >= FREE_DAILY_LIMIT) {
+        if (profile && !isPremium(profile) && effectiveDailyCount(profile) >= FREE_DAILY_LIMIT) {
           paywallLockedRef.current = true;
           setPaywallOpen(true);
         }
@@ -87,14 +91,14 @@ export default function FeedTrendingScreen() {
   const handleMomentumScrollEnd = useCallback(async () => {
     const profile = profileRef.current;
     const uid = userIdRef.current;
-    if (!profile || !uid || profile.is_subscribed) return;
+    if (!profile || !uid || isPremium(profile)) return;
     const idx = currentCardIndexRef.current;
     const cardId = cardsRef.current[idx]?.id ?? null;
 
     if (paywallLockedRef.current) {
       // Already-seen (counted) cards are free to browse; only advancing to a
       // new/unseen card triggers the paywall.
-      const isSeen = cardId == null || countedIds.current.has(cardId);
+      const isSeen = cardId == null || isCountedSync(uid, cardId);
       if (isSeen) { lastSeenIndexRef.current = idx; return; }
       feedRef.current?.scrollToIndex({ index: lastSeenIndexRef.current, animated: true });
       setPaywallOpen(true);
@@ -103,8 +107,8 @@ export default function FeedTrendingScreen() {
 
     lastSeenIndexRef.current = idx;
     // Already-counted cards don't consume the daily allowance again.
-    if (cardId == null || countedIds.current.has(cardId)) return;
-    countedIds.current.add(cardId);
+    if (cardId == null || isCountedSync(uid, cardId)) return;
+    await markCounted(uid, cardId);
     try {
       const token = await getTokenRef.current({ template: 'supabase' });
       const updated = await incrementCardCount(token, uid, profile);
@@ -115,7 +119,7 @@ export default function FeedTrendingScreen() {
         setPaywallOpen(true);
       }
     } catch {
-      countedIds.current.delete(cardId);
+      unmarkCounted(uid, cardId);
     }
   }, []);
 
@@ -138,6 +142,10 @@ export default function FeedTrendingScreen() {
           showsVerticalScrollIndicator={false}
           initialScrollIndex={initialIndex}
           getItemLayout={(_, index) => ({ length: SCREEN_H, offset: SCREEN_H * index, index })}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
+          windowSize={5}
+          removeClippedSubviews
           onViewableItemsChanged={onViewableChanged.current}
           viewabilityConfig={viewabilityConfig.current}
           onMomentumScrollEnd={handleMomentumScrollEnd}

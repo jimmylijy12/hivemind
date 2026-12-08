@@ -1,31 +1,44 @@
 import { SponsoredCard } from '../types';
 
+// House promos only. The previous cards advertised real brands (Brave, Finimize) and an
+// invented one with made-up claims and example.com links, which is a legal and App Review
+// risk. Add paid placements here only once a real ad deal exists, with house: false.
+// Free users are the only ones who see these, so they point at things that help them.
 export const SPONSORED_CARDS: SponsoredCard[] = [
   {
-    id: 'sponsored-1',
-    headline: 'Trade smarter with real-time AI signals',
-    body: 'Get ahead of the market with AI-powered insights. Join 500,000+ investors who trust our platform.',
+    id: 'house-premium',
+    house: true,
+    emoji: '✨',
+    accent: '#F5A524',
+    headline: 'Read without limits',
+    body: 'Premium removes the daily card limit and these promos. Keep swiping, keep voting.',
     image_url: null,
-    source_name: 'TradePulse',
-    cta_label: 'Start Free Trial',
-    cta_url: 'https://example.com/tradepulse',
+    source_name: 'HiveMind Premium',
+    cta_label: 'See Premium',
+    cta_url: '/upgrade',
   },
   {
-    id: 'sponsored-2',
-    headline: 'Your news, your privacy — try Brave Browser',
-    body: 'Block ads and trackers automatically. Browse 3x faster with built-in privacy protection.',
+    id: 'house-curate',
+    house: true,
+    emoji: '🎛️',
+    accent: '#F5A524',
+    headline: 'Make this feed yours',
+    body: 'Pick the topics you care about and HiveMind will lead with them.',
     image_url: null,
-    source_name: 'Brave',
-    cta_label: 'Download Free',
-    cta_url: 'https://brave.com',
+    source_name: 'HiveMind',
+    cta_label: 'Choose Topics',
+    cta_url: '/curate',
   },
   {
-    id: 'sponsored-3',
-    headline: 'Master the markets in 10 minutes a day',
-    body: 'Finimize delivers expert financial analysis in plain English, every morning.',
+    id: 'house-invite',
+    house: true,
+    emoji: '🐝',
+    accent: '#F5A524',
+    headline: 'Predictions are better with friends',
+    body: 'Invite a friend and see who calls the news first.',
     image_url: null,
-    source_name: 'Finimize',
-    cta_label: 'Learn More',
-    cta_url: 'https://example.com/finimize',
+    source_name: 'HiveMind',
+    cta_label: 'Invite a Friend',
+    cta_url: 'share:',
   },
 ];

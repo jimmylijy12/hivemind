@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { type } from '../constants/design';
 import { Text, View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
@@ -7,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { completeOnboarding } from '../services/profile';
 import { Category } from '../types';
-import { ALL_CATEGORIES, CATEGORY_ICONS } from '../constants/categories';
+import { ALL_CATEGORIES } from '../constants/categories';
+import TopicTile from '../components/TopicTile';
 import { useTheme } from '../theme';
 
 function label(cat: Category): string {
@@ -98,51 +100,11 @@ export default function OnboardingScreen() {
           </Text>
         </View>
 
-        {/* Category chips — same style as curate page */}
+        {/* Same tiles as the Curate tab */}
         <View style={styles.grid}>
-          {ALL_CATEGORIES.map((cat) => {
-            const isSelected = selected.has(cat);
-            return (
-              <TouchableOpacity
-                key={cat}
-                onPress={() => toggle(cat)}
-                activeOpacity={0.75}
-                style={[
-                  styles.chip,
-                  isSelected
-                    ? { backgroundColor: chipBg, borderColor: chipBorder }
-                    : { backgroundColor: 'transparent', borderColor: dimBorder, opacity: isDark ? 0.38 : 1 },
-                ]}
-              >
-                <Text style={styles.chipIcon}>{CATEGORY_ICONS[cat]}</Text>
-                <Text
-                  style={[
-                    styles.chipLabel,
-                    { color: isSelected ? selectedLabelColor : unselectedLabelColor },
-                  ]}
-                >
-                  {label(cat)}
-                </Text>
-                <View
-                  style={[
-                    styles.badge,
-                    isSelected
-                      ? { backgroundColor: selectedBadgeBg, borderColor: selectedBadgeBorder }
-                      : { backgroundColor: 'transparent', borderColor: unselectedBadgeBorder },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.badgeText,
-                      { color: isSelected ? selectedLabelColor : unselectedBadgeText },
-                    ]}
-                  >
-                    {isSelected ? '✓' : '+'}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
+          {ALL_CATEGORIES.map((cat) => (
+            <TopicTile key={cat} cat={cat} selected={selected.has(cat)} onToggle={() => toggle(cat)} />
+          ))}
         </View>
       </ScrollView>
 
@@ -150,15 +112,15 @@ export default function OnboardingScreen() {
       <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         <TouchableOpacity
-          style={[styles.confirmBtn, { opacity: canConfirm && !loading ? 1 : 0.35 }]}
+          style={[styles.confirmBtn, { backgroundColor: colors.text, opacity: canConfirm && !loading ? 1 : 0.35 }]}
           onPress={handleConfirm}
           disabled={!canConfirm || loading}
           activeOpacity={0.8}
         >
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.bg} />
           ) : (
-            <Text style={styles.confirmBtnText}>Continue →</Text>
+            <Text style={[styles.confirmBtnText, { color: colors.bg }]}>Continue →</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -188,20 +150,14 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   pageTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    ...type.display,
     marginBottom: 6,
   },
   pageSubtitle: {
     fontSize: 14,
     lineHeight: 20,
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -237,7 +193,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   confirmBtn: {
-    borderRadius: 16,
+    borderRadius: 999,
     paddingVertical: 17,
     alignItems: 'center',
     backgroundColor: '#0E0E12',

@@ -1,11 +1,8 @@
 import { db } from './supabase';
+import { likeCounts } from './counts';
 
 export async function getLikeCount(newsCardId: string): Promise<number> {
-  const { count } = await db(null)
-    .from('likes')
-    .select('*', { count: 'exact', head: true })
-    .eq('news_card_id', newsCardId);
-  return count ?? 0;
+  return (await likeCounts(db(null), [newsCardId])).get(newsCardId) ?? 0;
 }
 
 export async function checkLike(
@@ -29,12 +26,13 @@ export async function addLike(
   newsCardId: string
 ): Promise<void> {
   if (!userId) return;
-  await db(token)
+  const { error } = await db(token)
     .from('likes')
     .upsert(
       { user_id: userId, news_card_id: newsCardId },
       { onConflict: 'user_id,news_card_id' }
     );
+  if (error) throw new Error(error.message);
 }
 
 export async function removeLike(
@@ -43,9 +41,11 @@ export async function removeLike(
   newsCardId: string
 ): Promise<void> {
   if (!userId) return;
-  await db(token)
+  const { error } = await db(token)
     .from('likes')
     .delete()
     .eq('user_id', userId)
     .eq('news_card_id', newsCardId);
+  // Throw so the optimistic UI can roll back (errors used to be silently ignored).
+  if (error) throw new Error(error.message);
 }
