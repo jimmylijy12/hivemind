@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     padding: 28,
     justifyContent: 'space-between',
   },
-  brand: { fontFamily: fonts.serifBold, fontSize: 20, color: '#FFFFFF', letterSpacing: -0.2 },
+  brand: { fontFamily: fonts.wordmark, fontSize: 20, color: '#FFFFFF', letterSpacing: -0.2 },
   body: { gap: 10 },
   kicker: { fontSize: 13, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)' },
   answer: { fontFamily: fonts.serifBold, fontSize: 40, lineHeight: 44, color: '#FFFFFF', letterSpacing: -0.6 },

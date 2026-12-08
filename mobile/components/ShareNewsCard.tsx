@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 26,
     paddingBottom: 24,
   },
-  brand: { fontFamily: fonts.serifBold, fontSize: 18, color: '#FFFFFF' },
+  brand: { fontFamily: fonts.wordmark, fontSize: 18, color: '#FFFFFF' },
   url: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.5)' },
 });

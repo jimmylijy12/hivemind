@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Text, View, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
 import { useSignUp, useSSO, useSignInWithApple } from '@clerk/clerk-expo';
-import { useRouter, Link } from 'expo-router';
+import { useRouter, Link, useLocalSearchParams } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useTheme } from '../../theme';
+import { fonts, type } from '../../constants/design';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -17,6 +19,8 @@ export default function SignUpScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { startSSOFlow } = useSSO();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const fromOnboarding = from === 'onboarding';
 
   const [step, setStep] = useState<'form' | 'verify'>('form');
   const [email, setEmail] = useState('');
@@ -50,7 +54,7 @@ export default function SignUpScreen() {
       const result = await signUp.attemptEmailAddressVerification({ code });
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
-        router.replace('/onboarding');
+        router.replace('/(tabs)');
       }
     } catch (err: any) {
       setError(err.errors?.[0]?.message ?? 'Invalid code. Please try again.');
@@ -68,7 +72,7 @@ export default function SignUpScreen() {
       });
       if (createdSessionId) {
         await setActiveSSO!({ session: createdSessionId });
-        router.replace('/onboarding');
+        router.replace('/(tabs)');
       }
     } catch (err: any) {
       setError(err.errors?.[0]?.message ?? 'Google sign up failed.');
@@ -83,7 +87,7 @@ export default function SignUpScreen() {
       const { createdSessionId, setActive: setActiveApple } = await startAppleAuthenticationFlow();
       if (createdSessionId) {
         await setActiveApple!({ session: createdSessionId });
-        router.replace('/onboarding');
+        router.replace('/(tabs)');
       }
     } catch (err: any) {
       if (err.code === 'ERR_REQUEST_CANCELED') return;
@@ -101,20 +105,25 @@ export default function SignUpScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 },
+          { paddingTop: insets.top + (router.canGoBack() ? 8 : 32), paddingBottom: insets.bottom + 24 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {router.canGoBack() && (
+          <TouchableOpacity onPress={() => router.back()} hitSlop={10} style={styles.navBack} accessibilityRole="button" accessibilityLabel="Back">
+            <ChevronLeft size={24} color={colors.text} />
+          </TouchableOpacity>
+        )}
         {/* Wordmark */}
-        <Text style={[styles.wordmark, { color: colors.accent }]}>HiveMind</Text>
+        <Text style={[styles.wordmark, { color: colors.brand }]}>HiveMind</Text>
 
         {step === 'form' ? (
           <>
             <View style={styles.headerWrap}>
-              <Text style={[styles.pageTitle, { color: colors.text }]}>join hivemind.</Text>
+              <Text style={[styles.pageTitle, { color: colors.text }]}>{fromOnboarding ? 'Save your picks' : 'Join HiveMind'}</Text>
               <Text style={[styles.pageSubtitle, { color: colors.muted }]}>
-                Create an account to start predicting
+                {fromOnboarding ? 'Create a free account to keep your topics and your vote.' : 'Create a free account to start predicting'}
               </Text>
             </View>
 
@@ -205,7 +214,7 @@ export default function SignUpScreen() {
         ) : (
           <>
             <View style={styles.headerWrap}>
-              <Text style={[styles.pageTitle, { color: colors.text }]}>check your email.</Text>
+              <Text style={[styles.pageTitle, { color: colors.text }]}>Check your email</Text>
               <Text style={[styles.pageSubtitle, { color: colors.muted }]}>
                 We sent a verification code to {email}
               </Text>
@@ -253,19 +262,18 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 24,
   },
+  navBack: { alignSelf: 'flex-start', marginLeft: -4, marginBottom: 16, padding: 4 },
   wordmark: {
-    fontSize: 38,
-    fontWeight: '900',
-    letterSpacing: -1,
-    marginBottom: 48,
+    fontFamily: fonts.wordmark,
+    fontSize: 26,
+    letterSpacing: -0.4,
+    marginBottom: 40,
   },
   headerWrap: {
     marginBottom: 36,
   },
   pageTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    ...type.display,
     marginBottom: 6,
   },
   pageSubtitle: {
