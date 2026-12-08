@@ -16,7 +16,14 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.j12.hivemind",
       "entitlements": {
-        "com.apple.developer.applesignin": ["Default"]
+        "com.apple.developer.applesignin": [
+          "Default"
+        ]
+      },
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "android": {
@@ -38,7 +45,9 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-tracking-transparency",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-audio",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true

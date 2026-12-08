@@ -357,3 +357,11 @@ export async function getUserStats(
   ]);
   return { votes: votes.count ?? 0, read: read.count ?? 0 };
 }
+
+/** Pick a username (validated and checked for clashes on the server; also renames the
+ * user's past comments). Throws with a readable message. */
+export async function setUsername(token: string | null, username: string): Promise<string> {
+  const { data, error } = await db(token).rpc('set_username', { p_username: username });
+  if (error) throw new Error(error.message || 'Couldn’t save that username.');
+  return data as string;
+}

@@ -8,6 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
 import Animated, {
+  Easing,
+  LinearTransition,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -17,10 +19,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Heart, MessageCircle, Share2, Bookmark, ArrowUpRight, Sparkles } from 'lucide-react-native';
 import { CATEGORY_COLORS, CATEGORY_ICONS } from '../../constants/categories';
-import { motion, radius, space, type } from '../../constants/design';
+import { motion, radius, scaledLineHeight, space, type } from '../../constants/design';
 import { NewsCard } from '../../types';
 import { fmtCount, displaySource, timeAgo, catLabel } from '../../lib/format';
 import PressableScale from '../ui/PressableScale';
+
+/** Space a card leaves at the bottom for UI drawn over it: the tab bar on the main feed
+ * (which provides TAB_BAR_HEIGHT), nothing on the full-screen category/search feeds. */
+export const CardBottomSpace = React.createContext(0);
 
 /** Card hero image. expo-image caches to disk and fades in, unlike RN's Image. A top
  * scrim keeps the status bar and category tabs readable on bright photos. */
@@ -65,9 +71,15 @@ export function MetaRow({ news, muted }: { news: NewsCard; muted: string }) {
     <View style={styles.metaRow}>
       <View style={[styles.metaDot, { backgroundColor: color }]} />
       <Text maxFontSizeMultiplier={1.3} style={[type.overline, { color }]}>{catLabel(news.category)}</Text>
-      <Text maxFontSizeMultiplier={1.3} style={[type.caption, styles.metaSource, { color: muted }]} numberOfLines={1}>
-        {displaySource(news.source_name)} · {timeAgo(news.published_at)}
-      </Text>
+      {/* Source truncates; the time always shows. */}
+      <View style={styles.metaSource}>
+        <Text maxFontSizeMultiplier={1.3} style={[type.caption, { color: muted, flexShrink: 1 }]} numberOfLines={1}>
+          {displaySource(news.source_name)}
+        </Text>
+        <Text maxFontSizeMultiplier={1.3} style={[type.caption, { color: muted }]} numberOfLines={1}>
+          {' · '}{timeAgo(news.published_at)}
+        </Text>
+      </View>
       {/* The card text is written by AI from the original article; saying so builds trust. */}
       <View style={styles.aiLabel} accessible accessibilityLabel="Summary written by AI from the original article">
         <Sparkles size={11} color={muted} strokeWidth={2} />
@@ -310,10 +322,14 @@ export const cardLayout = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  summaryWrap: { flex: 1, overflow: 'hidden' },
+  measure: { position: 'absolute', left: 0, right: 0, opacity: 0 },
+  moreTag: { position: 'absolute', right: 0, flexDirection: 'row', alignItems: 'center' },
+  moreFade: { width: 48, alignSelf: 'stretch' },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 170 },
   metaRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.sm },
   metaDot: { width: 7, height: 7, borderRadius: 4, marginRight: 6 },
-  metaSource: { marginLeft: space.xs, flex: 1 },
+  metaSource: { marginLeft: space.xs, flex: 1, flexDirection: 'row', marginRight: space.xs },
   readBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -334,3 +350,60 @@ const styles = StyleSheet.create({
   fallbackEmoji: { fontSize: 72, opacity: 0.9 },
   burstWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
 });
+
+/**
+ * Summary text that fills the space it is given and ends on a whole line. When the text
+ * doesn't fit, a "More" tag shows and tapping calls onToggle so the card can slide its
+ * text panel up over the photo (expanded), which shows the whole summary.
+ */
+export function SummaryBody({
+  text, color, bg, accent, textStyle, expanded, onToggle,
+}: {
+  text: string; color: string; bg: string; accent: string; textStyle: any;
+  expanded: boolean; onToggle: () => void;
+}) {
+  const [fitLines, setFitLines] = useState<number | undefined>(undefined);
+  const [totalLines, setTotalLines] = useState(0);
+  const lineH = scaledLineHeight(textStyle.lineHeight);
+  const truncated = fitLines !== undefined && totalLines > fitLines;
+
+  return (
+    <Pressable
+      style={styles.summaryWrap}
+      onLayout={(e) => setFitLines(Math.max(1, Math.floor(e.nativeEvent.layout.height / lineH)))}
+      onPress={truncated || expanded ? () => { Haptics.selectionAsync(); onToggle(); } : undefined}
+      accessibilityRole={truncated || expanded ? 'button' : undefined}
+      accessibilityHint={truncated ? 'Shows the full summary' : expanded ? 'Shows the photo again' : undefined}
+    >
+      {/* Invisible copy, measured without a line limit, to know if the text is cut. */}
+      <Text
+        style={[textStyle, styles.measure]}
+        maxFontSizeMultiplier={1.25}
+        onTextLayout={(e) => setTotalLines(e.nativeEvent.lines.length)}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {text}
+      </Text>
+      <Text maxFontSizeMultiplier={1.25} style={[textStyle, { color }]} numberOfLines={fitLines} ellipsizeMode="tail">
+        {text}
+      </Text>
+      {truncated && !expanded && (
+        <View style={[styles.moreTag, { top: (fitLines! - 1) * lineH, height: lineH }]} pointerEvents="none">
+          {/* Fade the cut-off words into the tag instead of chopping them mid-letter. */}
+          <LinearGradient colors={[bg + '00', bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.moreFade} />
+          <Text style={[textStyle, { color: accent, fontWeight: '700', backgroundColor: bg }]} maxFontSizeMultiplier={1.25}>
+            More
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Panel slide when a summary expands/collapses: a calm ease, no bounce. */
+export const PANEL_TRANSITION = LinearTransition.duration(300).easing(Easing.bezier(0.22, 1, 0.36, 1));
+
+/** Where an expanded text panel stops: below the category tabs / back button that the
+ * feeds draw over the top of every card. */
+export const EXPANDED_TOP = 64;

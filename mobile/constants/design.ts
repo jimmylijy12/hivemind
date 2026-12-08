@@ -20,6 +20,9 @@ export const space = {
   xxxl: 40,
 } as const;
 
+/** Height of the bottom tab bar above the home-indicator inset (see app/(tabs)/_layout). */
+export const TAB_BAR_HEIGHT = 54;
+
 export const radius = {
   xs: 6,
   sm: 8,

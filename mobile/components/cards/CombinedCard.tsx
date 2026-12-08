@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useContext, useEffect, useRef, useState } from 'react';
 import { Text, View, StyleSheet, ActivityIndicator, Share } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import ShareResultCard from '../ShareResultCard';
@@ -16,11 +16,11 @@ import Animated, {
 import { NewsCard, Prediction } from '../../types';
 import { recordChoiceAndGetResults, getExistingVote } from '../../services/feed';
 import { useCardEngagement, cachedVote, rememberVote } from '../../services/engagement';
-import { motion, radius, scaledLineHeight, space, type } from '../../constants/design';
+import { motion, radius, space, type } from '../../constants/design';
 import { useTheme } from '../../theme';
 import { maybeAskForNotifications, schedulePollFollowUp } from '../../services/notifications';
 import PressableScale from '../ui/PressableScale';
-import { ActionRow, CardImage, DoubleTapLayer, MetaRow, cardLayout } from './CardParts';
+import { ActionRow, CardImage, DoubleTapLayer, MetaRow, CardBottomSpace, EXPANDED_TOP, PANEL_TRANSITION, SummaryBody, cardLayout } from './CardParts';
 
 // One brand colour for every question kicker; the label text says which kind it is.
 const PRED_COLORS: Record<string, string> = {
@@ -66,7 +66,9 @@ function VotePill({
       ? withTiming(pct, { duration: 450, easing: Easing.bezier(0.22, 1, 0.36, 1) })
       : 0;
   }, [chosen, pct]);
-  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value}%` }));
+  // Fill the whole pill and scale it from the left. A percentage width on an absolute
+  // child is measured inside the padding, so 100% used to stop short of the edge.
+  const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value / 100 }] }));
 
   return (
     <PressableScale
@@ -115,6 +117,7 @@ function CombinedCard({ card, onOpenComments }: Props) {
   const { news, prediction } = card;
   const { isDark, colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useContext(CardBottomSpace);
   const { getToken, userId } = useAuth();
   const eng = useCardEngagement(news.id, userId, getToken);
 
@@ -122,7 +125,7 @@ function CombinedCard({ card, onOpenComments }: Props) {
   const [totalVotes, setTotalVotes] = useState(0);
   const [loadingChoice, setLoadingChoice] = useState<'a' | 'b' | null>(null);
   const [pcts, setPcts] = useState({ a: 0, b: 0 });
-  const [bodyLines, setBodyLines] = useState<number | undefined>(undefined);
+  const [expanded, setExpanded] = useState(false);
   const [sharing, setSharing] = useState(false);
   const shareRef = useRef<View>(null);
 
@@ -212,7 +215,10 @@ function CombinedCard({ card, onOpenComments }: Props) {
       <DoubleTapLayer style={[cardLayout.imageTouchLayer, styles.imageShort]} onDoubleTap={eng.like} />
 
 
-      <View style={[cardLayout.textPanel, styles.panelTall, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 66 }]}>
+      <Animated.View
+        layout={PANEL_TRANSITION}
+        style={[cardLayout.textPanel, styles.panelTall, { backgroundColor: colors.bg, paddingBottom: insets.bottom + barSpace + space.md }, expanded && { top: insets.top + EXPANDED_TOP }]}
+      >
         <MetaRow news={news} muted={secondaryText} />
         <Text
           maxFontSizeMultiplier={1.25}
@@ -223,17 +229,15 @@ function CombinedCard({ card, onOpenComments }: Props) {
           {news.headline}
         </Text>
 
-        {/* Body fills the remaining space and truncates on a whole line. */}
-        <View
-          style={styles.bodyWrap}
-          onLayout={(e) => setBodyLines(Math.floor(e.nativeEvent.layout.height / scaledLineHeight(type.bodySm.lineHeight)))}
-        >
-          {bodyLines !== 0 && (
-            <Text maxFontSizeMultiplier={1.25} style={[type.bodySm, { color: bodyText }]} numberOfLines={bodyLines} ellipsizeMode="tail">
-              {news.body}
-            </Text>
-          )}
-        </View>
+        <SummaryBody
+          text={news.body}
+          color={bodyText}
+          bg={colors.bg}
+          accent={colors.brand}
+          textStyle={type.bodySm}
+          expanded={expanded}
+          onToggle={() => setExpanded((v) => !v)}
+        />
 
         <View style={styles.bottomSection}>
         <ActionRow
@@ -248,6 +252,8 @@ function CombinedCard({ card, onOpenComments }: Props) {
           onComments={() => onOpenComments(news.id, eng.commentAdded)}
         />
 
+          {/* Poll: question, two options, and the split once you've voted. Long summaries
+              stay readable through "More" on the summary. */}
           <View style={[styles.predStrip, { backgroundColor: stripBg, borderColor: predColor + '40' }]}>
             <View style={styles.predKicker}>
               <View style={[styles.predDot, { backgroundColor: predColor }]} />
@@ -261,19 +267,20 @@ function CombinedCard({ card, onOpenComments }: Props) {
 
             <View style={styles.voteRow}>
               {(['a', 'b'] as const).map((key) => (
-                <VotePill
-                  key={key}
-                  label={key === 'a' ? labelA : labelB}
-                  color={optColor[key]}
-                  pct={pcts[key]}
-                  chosen={chosen !== null}
-                  mine={chosen === key}
-                  loading={loadingChoice === key}
-                  disabled={busy}
-                  onPress={() => handleChoice(key)}
-                  voteBg={voteBg}
-                  textColor={loadingChoice && loadingChoice !== key ? secondaryText : bodyText}
-                />
+                <View key={key} style={styles.chipCell}>
+                  <VotePill
+                    label={key === 'a' ? labelA : labelB}
+                    color={optColor[key]}
+                    pct={pcts[key]}
+                    chosen={chosen !== null}
+                    mine={chosen === key}
+                    loading={loadingChoice === key}
+                    disabled={busy}
+                    onPress={() => handleChoice(key)}
+                    voteBg={voteBg}
+                    textColor={loadingChoice && loadingChoice !== key ? secondaryText : bodyText}
+                  />
+                </View>
               ))}
             </View>
             <View style={styles.predFooter}>
@@ -306,7 +313,7 @@ function CombinedCard({ card, onOpenComments }: Props) {
             </View>
           </View>
         </View>
-      </View>
+      </Animated.View>
 
       {sharing && chosen && (
         <View style={styles.offscreen} pointerEvents="none">
@@ -333,20 +340,16 @@ function CombinedCard({ card, onOpenComments }: Props) {
 export default memo(CombinedCard);
 
 const styles = StyleSheet.create({
-  shareBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  offscreen: { position: 'absolute', left: -10000, top: 0 },
-  // Prediction cards carry a vote strip, so the image gives up some height to the text.
+  // Poll cards carry the vote buttons, so the photo gives up some height to the text.
   imageShort: { bottom: '58%' },
   panelTall: { top: '40%' },
+  offscreen: { position: 'absolute', left: -10000, top: 0 },
   headline: { marginBottom: space.xs },
-  bodyWrap: { flex: 1, overflow: 'hidden' },
   bottomSection: { gap: space.sm, marginTop: space.sm },
-  predStrip: { borderWidth: 1, borderRadius: radius.xl, padding: space.sm + 2, gap: space.xs + 2 },
+  predStrip: { borderWidth: 1, borderRadius: radius.xl, paddingHorizontal: space.md, paddingVertical: space.sm + 2, gap: space.xs },
   predKicker: { flexDirection: 'row', alignItems: 'center' },
   predDot: { width: 7, height: 7, borderRadius: 4, marginRight: 6 },
-  voteRow: { flexDirection: 'row', gap: space.xs, marginTop: 2 },
   votePill: {
-    flex: 1,
     borderWidth: 1.5,
     borderRadius: radius.pill,
     paddingVertical: space.sm - 2,
@@ -356,8 +359,13 @@ const styles = StyleSheet.create({
     minHeight: 46,
     overflow: 'hidden',
   },
+  chipCell: { flex: 1 },
+  voteRow: { flexDirection: 'row', gap: space.xs, marginTop: 2 },
+  predFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xs, paddingHorizontal: 4 },
+  footerText: { flexShrink: 1 },
+  shareBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   votePillText: { fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
-  resultFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  resultFill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transformOrigin: 'left' },
   resultPillInner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -367,6 +375,4 @@ const styles = StyleSheet.create({
   },
   resultLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   resultPillPct: { fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  predFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.xs, paddingHorizontal: 4 },
-  footerText: { flexShrink: 1 },
 });

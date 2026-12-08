@@ -20,7 +20,7 @@ interface Props {
 }
 
 const BENEFITS = [
-  { Icon: InfinityIcon, text: 'Unlimited stories and predictions' },
+  { Icon: InfinityIcon, text: 'Unlimited stories and polls' },
   { Icon: EyeOff, text: 'No promo cards' },
   { Icon: Sparkles, text: 'Support an independent news app' },
 ];

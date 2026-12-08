@@ -38,9 +38,15 @@ export async function fetchAndAssembleFeed(
   // Newest unseen stories first (the query is already newest-first), shuffled only
   // within the batch for variety. Shuffling all 300 candidates used to bury today's news
   // among months-old stories.
-  const news: NewsCard[] = shuffle(
-    (newsData ?? []).filter((n: NewsCard) => !seenSet.has(n.id)).slice(0, batchSize)
-  );
+  // Shuffle only among stories from the same day, so a batch that spans a gap in
+  // publishing (e.g. today + September) never puts old news above today's.
+  const unseen = (newsData ?? []).filter((n: NewsCard) => !seenSet.has(n.id)).slice(0, batchSize);
+  const byDay = new Map<string, NewsCard[]>();
+  for (const n of unseen) {
+    const day = (n.published_at ?? '').slice(0, 10);
+    byDay.set(day, [...(byDay.get(day) ?? []), n]);
+  }
+  const news: NewsCard[] = [...byDay.values()].flatMap((group) => shuffle(group));
 
   if (news.length === 0) return [];
 

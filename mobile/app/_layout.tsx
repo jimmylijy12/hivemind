@@ -115,7 +115,10 @@ function AuthGate() {
         animation: 'slide_from_right',
         contentStyle: { backgroundColor: colors.bg },
       }}
-    />
+    >
+      {/* Full-screen player slides up from the briefing and swipes down to close. */}
+      <Stack.Screen name="briefing-player" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureDirection: 'vertical' }} />
+    </Stack>
   );
 }
 

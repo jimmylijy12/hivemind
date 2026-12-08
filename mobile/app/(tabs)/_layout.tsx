@@ -1,3 +1,4 @@
+import { TAB_BAR_HEIGHT } from '../../constants/design';
 import React, { useRef, useCallback } from 'react';
 import { Text, View, TouchableOpacity, StyleSheet, Animated, Dimensions, Easing } from 'react-native';
 import { Tabs, useFocusEffect } from 'expo-router';
@@ -66,6 +67,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             backgroundColor: bgColor,
             borderTopColor: separatorColor,
             paddingBottom: insets.bottom || 8,
+            height: TAB_BAR_HEIGHT + (insets.bottom || 8),
           },
         ]}
         pointerEvents="auto"

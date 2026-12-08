@@ -69,12 +69,20 @@ function displayName(u: any): string {
   return String(name).slice(0, 40);
 }
 
-/** Set profiles.username, creating the profile row if the app hasn't yet. */
+/** Set the default profiles.username, creating the profile row if the app hasn't yet.
+ * A username the user picked in the app (username_custom) is never overwritten. */
 async function syncUsername(userId: string, username: string) {
-  const { data } = await admin.from('profiles').update({ username }).eq('user_id', userId).select('user_id');
-  if (!data || data.length === 0) {
+  const { data: row } = await admin.from('profiles').select('username_custom').eq('user_id', userId).maybeSingle();
+  if (!row) {
     await admin.from('profiles').insert({ user_id: userId, username });
+  } else if (row.username_custom) {
+    return;
+  } else {
+    await admin.from('profiles').update({ username }).eq('user_id', userId);
   }
+  // Comments store the name at posting time; keep old comments in step with a rename.
+  const { error } = await admin.from('comments').update({ username }).eq('user_id', userId).neq('username', username);
+  if (error) console.error(`comment rename failed for ${userId}:`, error.message);
 }
 
 async function deleteUser(userId: string) {
