@@ -1,12 +1,13 @@
-import React, { memo, useState } from 'react';
+import React, { memo, useContext, useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@clerk/clerk-expo';
 import { NewsCard as NewsCardType } from '../../types';
 import { useCardEngagement } from '../../services/engagement';
-import { scaledLineHeight, space, type } from '../../constants/design';
+import { space, type } from '../../constants/design';
 import { useTheme } from '../../theme';
-import { ActionRow, CardImage, DoubleTapLayer, MetaRow, cardLayout } from './CardParts';
+import Animated from 'react-native-reanimated';
+import { ActionRow, CardImage, DoubleTapLayer, MetaRow, CardBottomSpace, EXPANDED_TOP, PANEL_TRANSITION, SummaryBody, cardLayout } from './CardParts';
 
 interface Props {
   card: NewsCardType;
@@ -17,9 +18,10 @@ interface Props {
 function NewsCard({ card, onOpenComments }: Props) {
   const { isDark, colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useContext(CardBottomSpace);
   const { getToken, userId } = useAuth();
   const eng = useCardEngagement(card.id, userId, getToken);
-  const [bodyLines, setBodyLines] = useState<number | undefined>(undefined);
+  const [expanded, setExpanded] = useState(false);
 
   const primaryText = isDark ? '#FFFFFF' : '#111111';
   const secondaryText = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)';
@@ -34,7 +36,10 @@ function NewsCard({ card, onOpenComments }: Props) {
       <DoubleTapLayer style={cardLayout.imageTouchLayer} onDoubleTap={eng.like} />
 
 
-      <View style={[cardLayout.textPanel, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 66 }]}>
+      <Animated.View
+        layout={PANEL_TRANSITION}
+        style={[cardLayout.textPanel, { backgroundColor: colors.bg, paddingBottom: insets.bottom + barSpace + space.md }, expanded && { top: insets.top + EXPANDED_TOP }]}
+      >
         <MetaRow news={card} muted={secondaryText} />
         <Text
           maxFontSizeMultiplier={1.25}
@@ -44,20 +49,16 @@ function NewsCard({ card, onOpenComments }: Props) {
         >
           {card.headline}
         </Text>
-        {/* Body takes whatever space is left and truncates on a whole line. */}
-        <View
-          style={styles.bodyWrap}
-          onLayout={(e) => setBodyLines(Math.max(1, Math.floor(e.nativeEvent.layout.height / scaledLineHeight(type.body.lineHeight))))}
-        >
-          <Text
-            maxFontSizeMultiplier={1.25}
-            style={[type.body, { color: bodyText }]}
-            numberOfLines={bodyLines}
-            ellipsizeMode="tail"
-          >
-            {card.body}
-          </Text>
-        </View>
+        <SummaryBody
+          text={card.body}
+          color={bodyText}
+          bg={colors.bg}
+          accent={colors.brand}
+          textStyle={type.body}
+          expanded={expanded}
+          onToggle={() => setExpanded((v) => !v)}
+        />
+        <View style={{ height: space.md }} />
         <ActionRow
           news={card}
           isDark={isDark}
@@ -69,7 +70,7 @@ function NewsCard({ card, onOpenComments }: Props) {
           onBookmark={eng.toggleBookmark}
           onComments={() => onOpenComments(card.id, eng.commentAdded)}
         />
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -78,5 +79,4 @@ export default memo(NewsCard);
 
 const styles = StyleSheet.create({
   headline: { marginBottom: space.sm },
-  bodyWrap: { flex: 1, overflow: 'hidden', marginBottom: space.md },
 });

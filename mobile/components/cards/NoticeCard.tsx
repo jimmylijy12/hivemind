@@ -1,18 +1,20 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronsDown } from 'lucide-react-native';
 import { useTheme } from '../../theme';
-import { type } from '../../constants/design';
+import { space, type } from '../../constants/design';
+import { CardBottomSpace } from './CardParts';
 
 /** Full-screen divider card, e.g. "You're all caught up" before the feed loops back to
  * stories the user has already seen. */
 export default function NoticeCard({ title, body, emoji }: { title: string; body: string; emoji: string }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useContext(CardBottomSpace);
   return (
     <View
-      style={[styles.card, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 66 }]}
+      style={[styles.card, { backgroundColor: colors.bg, paddingBottom: insets.bottom + barSpace + space.md }]}
       accessible
       accessibilityLabel={`${title}. ${body}`}
     >

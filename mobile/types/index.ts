@@ -66,6 +66,8 @@ export interface Profile {
   is_subscribed: boolean;
   last_reset_at: string | null;
   onboarding_complete: boolean;
+  username?: string | null;
+  username_custom?: boolean;
 }
 
 export interface UserInterest {

@@ -20,7 +20,7 @@ export const CATEGORY_ICONS: Record<Category, string> = {
   tech: '💻',
   ai: '🤖',
   space: '🚀',
-  crypto: '₿',
+  crypto: '🪙',
   finance: '📈',
   war: '⚔️',
   sports: '🏆',

@@ -37,7 +37,7 @@ export default function TestCombinedCardScreen() {
   if (!__DEV__) return <Redirect href="/" />;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ height: SCREEN_H - insets.bottom }}>
+      <View style={{ height: SCREEN_H }}>
         {card ? (
           <CombinedCard card={card} onOpenComments={() => {}} />
         ) : error ? (

@@ -52,7 +52,7 @@ export default function UpgradeSuccessScreen() {
 
         <Text style={[styles.title, { color: textColor }]}>Welcome to HiveMind Premium!</Text>
         <Text style={[styles.subtitle, { color: mutedColor }]}>
-          No daily limit, no promo cards, and 50 Ask questions a day. Thanks for supporting HiveMind.
+          No daily limit, no promo cards, 50 Ask questions a day and your choice of narrator. Thanks for supporting HiveMind.
         </Text>
 
         {/* Perks list */}
@@ -61,6 +61,7 @@ export default function UpgradeSuccessScreen() {
             'Unlimited daily cards',
             'No promo cards',
             '50 questions a day with Ask',
+            'Choose your briefing narrator',
             'Supporting an independent news app',
           ].map((perk) => (
             <View key={perk} style={styles.perkRow}>
@@ -132,10 +133,12 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginHorizontal: 8,
   },
+  // A left-aligned list, centred as a block, so the bullets line up.
   perks: {
     marginTop: 8,
     gap: 12,
-    alignItems: 'center',
+    alignSelf: 'center',
+    alignItems: 'flex-start',
   },
   perkRow: {
     flexDirection: 'row',

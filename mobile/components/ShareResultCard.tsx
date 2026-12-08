@@ -28,7 +28,11 @@ const ShareResultCard = forwardRef<View, { result: ShareResult }>(({ result }, r
 
   const Row = ({ label, pct, color, isMine }: { label: string; pct: number; color: string; isMine: boolean }) => (
     <View style={styles.row}>
-      <View style={[styles.fill, { width: `${pct}%`, backgroundColor: color + (isMine ? '55' : '26') }]} />
+      {/* flex split instead of a % width, which stops short of the edge at 100% */}
+      <View style={styles.fill}>
+        <View style={{ flex: pct, backgroundColor: color + (isMine ? '55' : '26') }} />
+        <View style={{ flex: 100 - pct }} />
+      </View>
       <Text style={styles.rowLabel} numberOfLines={1}>{isMine ? '✓ ' : ''}{label}</Text>
       <Text style={[styles.rowPct, { color }]}>{pct}%</Text>
     </View>
@@ -79,7 +83,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
   },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   rowLabel: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', flexShrink: 1 },
   rowPct: { fontSize: 15, fontWeight: '800' },
   agree: { fontSize: 14, fontWeight: '600', color: 'rgba(255,255,255,0.6)' },

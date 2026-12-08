@@ -1,3 +1,5 @@
+import { CardBottomSpace } from '../../components/cards/CardParts';
+import { TAB_BAR_HEIGHT } from '../../constants/design';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Text, View, FlatList, StyleSheet, TouchableOpacity, ScrollView, Animated, RefreshControl } from 'react-native';
 import { Image } from 'expo-image';
@@ -436,6 +438,7 @@ export default function FeedScreen() {
   }, [userId, handleCardSeen]);
 
   const renderCard = useCallback(({ item }: { item: FeedCard }) => (
+    <CardBottomSpace.Provider value={TAB_BAR_HEIGHT}>
     <View style={{ height: feedHeight }}>
       {item.type === 'combined' && (
         <CombinedCard card={item.data} onOpenComments={openComments} />
@@ -446,6 +449,7 @@ export default function FeedScreen() {
       {item.type === 'sponsored' && <SponsoredCard card={item.data} />}
       {item.type === 'notice' && <NoticeCard {...item.data} />}
     </View>
+    </CardBottomSpace.Provider>
   ), [feedHeight, openComments]);
 
   const keyExtractor = useCallback((item: FeedCard, index: number) => {

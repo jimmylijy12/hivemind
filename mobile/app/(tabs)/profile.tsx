@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Pen, ChevronRight, Bookmark, Clock, Sparkles, MessageSquare, SlidersHorizontal } from 'lucide-react-native';
 import {
   getProfile,
+  setUsername,
   submitFeedback,
   effectiveDailyCount,
   deleteUserData,
@@ -97,6 +98,8 @@ export default function ProfileScreen() {
   const [editLastName, setEditLastName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editImageUri, setEditImageUri] = useState<string | null>(null);
+  const [editImageData, setEditImageData] = useState<string | null>(null);
+  const [username, setUsernameState] = useState<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState('');
 
@@ -117,6 +120,7 @@ export default function ProfileScreen() {
             getInterests(token, userId).catch(() => []),
           ]);
           getStreakFreezes(token, userId).then(setFreezes).catch(() => {});
+          setUsernameState(p?.username ?? null);
           setIsSubscribed(rcPremium || !!p?.is_subscribed);
           setDailyCount(effectiveDailyCount(p));
           setStreakCount(sc);
@@ -132,8 +136,9 @@ export default function ProfileScreen() {
   const openEditProfile = () => {
     setEditFirstName(user?.firstName ?? '');
     setEditLastName(user?.lastName ?? '');
-    setEditUsername(user?.username ?? '');
+    setEditUsername(username ?? '');
     setEditImageUri(null);
+    setEditImageData(null);
     setEditError('');
     setEditOpen(true);
   };
@@ -145,13 +150,17 @@ export default function ProfileScreen() {
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.7,
+      quality: 0.6,
+      base64: true,
     });
-    if (!result.canceled && result.assets[0]) {
-      setEditImageUri(result.assets[0].uri);
+    const asset = result.canceled ? null : result.assets[0];
+    if (asset?.base64) {
+      setEditImageUri(asset.uri);
+      // Clerk on React Native takes the image as a data URL (a fetch()-ed blob is rejected).
+      setEditImageData(`data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}`);
     }
   };
 
@@ -159,21 +168,33 @@ export default function ProfileScreen() {
     setEditSaving(true);
     setEditError('');
     try {
+      // Send only what changed. Empty names are sent as '' so a name can be removed
+      // (previously an emptied field was silently ignored).
       const updatePayload: Record<string, string> = {};
-      if (editFirstName.trim()) updatePayload.firstName = editFirstName.trim();
-      if (editLastName.trim()) updatePayload.lastName = editLastName.trim();
-      if (editUsername.trim()) updatePayload.username = editUsername.trim();
+      const first = editFirstName.trim();
+      const last = editLastName.trim();
+      const uname = editUsername.trim();
+      if (first !== (user?.firstName ?? '')) updatePayload.firstName = first;
+      if (last !== (user?.lastName ?? '')) updatePayload.lastName = last;
+      if (uname !== (username ?? '')) {
+        if (!uname) throw new Error('Username can’t be empty.');
+        const token = await getToken({ template: 'supabase' });
+        setUsernameState(await setUsername(token, uname));
+      }
       if (Object.keys(updatePayload).length > 0) {
         await user?.update(updatePayload as any);
       }
-      if (editImageUri) {
-        const response = await fetch(editImageUri);
-        const blob = await response.blob();
-        await user?.setProfileImage({ file: blob as any });
+      if (editImageData) {
+        await user?.setProfileImage({ file: editImageData });
       }
       setEditOpen(false);
     } catch (e: any) {
-      setEditError(e?.errors?.[0]?.message ?? e?.message ?? 'Failed to save. Try again.');
+      // Clerk's short message drops the field name ("is unknown"); the long one keeps it.
+      const err = e?.errors?.[0];
+      const msg = err?.code === 'form_param_unknown'
+        ? 'That field can’t be changed right now.'
+        : err?.longMessage ?? err?.message ?? e?.message ?? 'Failed to save. Try again.';
+      setEditError(msg);
     } finally {
       setEditSaving(false);
     }
@@ -252,7 +273,7 @@ export default function ProfileScreen() {
   const displayName =
     user?.firstName
       ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`
-      : user?.username ?? user?.primaryEmailAddress?.emailAddress ?? 'HiveMind user';
+      : username ?? user?.primaryEmailAddress?.emailAddress ?? 'HiveMind user';
 
   const avatarLabel = displayName.charAt(0).toUpperCase();
 
@@ -293,11 +314,13 @@ export default function ProfileScreen() {
             </TouchableOpacity>
             <View style={styles.userInfo}>
               <Text style={[styles.userEmail, { color: colors.text }]}>{displayName}</Text>
-              {user?.primaryEmailAddress?.emailAddress && user?.firstName && (
+              {username && user?.firstName ? (
+                <Text style={[styles.userEmailSub, { color: colors.muted }]}>@{username}</Text>
+              ) : user?.primaryEmailAddress?.emailAddress && user?.firstName ? (
                 <Text style={[styles.userEmailSub, { color: colors.muted }]}>
                   {user.primaryEmailAddress.emailAddress}
                 </Text>
-              )}
+              ) : null}
               <View style={styles.planRow}>
                 {effectiveSubscribed ? (
                   <LinearGradient
@@ -387,7 +410,7 @@ export default function ProfileScreen() {
 
         {/* Notifications (local; scheduled on the device) */}
         <Text style={[styles.sectionLabel, { color: colors.muted }]}>NOTIFICATIONS</Text>
-        <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, marginBottom: 8 }]}>
+        <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, marginBottom: 28 }]}>
           {([
             { kind: 'streak', label: 'Streak reminder', detail: '7pm if you haven’t opened the app' },
             { kind: 'briefing', label: 'Morning headline', detail: 'The top story at 8am' },
@@ -401,12 +424,14 @@ export default function ProfileScreen() {
                 <Text style={[styles.rowText, { color: colors.text }]}>{label}</Text>
                 <Text style={[styles.groupDetail, { color: colors.muted, fontSize: 12 }]}>{detail}</Text>
               </View>
-              <Switch
-                value={notifGranted && !!notifPrefs?.[kind]}
-                onValueChange={(v) => toggleNotif(kind, v)}
-                trackColor={{ false: '#D6D0C8', true: '#34C759' }}
-                accessibilityLabel={label}
-              />
+              <View style={styles.switchWrap}>
+                <Switch
+                  value={notifGranted && !!notifPrefs?.[kind]}
+                  onValueChange={(v) => toggleNotif(kind, v)}
+                  trackColor={{ false: '#D6D0C8', true: '#34C759' }}
+                  accessibilityLabel={label}
+                />
+              </View>
             </View>
           ))}
         </View>
@@ -598,7 +623,11 @@ export default function ProfileScreen() {
                   placeholderTextColor={colors.muted}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  maxLength={20}
                 />
+                <Text style={[type.caption, { color: colors.muted, marginTop: 6 }]}>
+                  Shown on your comments. 3–20 letters, numbers, _ or .
+                </Text>
               </View>
 
               <View style={styles.editFieldGroup}>
@@ -719,7 +748,7 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  statsRow: { flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 12 },
+  statsRow: { flexDirection: 'row', gap: 8, marginBottom: 28 },
   statTile: { flex: 1, borderWidth: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 12, gap: 2 },
   statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   statFlame: { width: 20, height: 22 },
@@ -728,6 +757,7 @@ const styles = StyleSheet.create({
   group: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   groupRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 52 },
   groupDetail: { fontSize: 14 },
+  switchWrap: { alignSelf: 'stretch', justifyContent: 'center' },
   centered: {
     flex: 1,
     alignItems: 'center',

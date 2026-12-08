@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useContext } from 'react';
 import { Text, View, StyleSheet, Linking, Share } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,11 +7,12 @@ import { BRAND, useTheme } from '../../theme';
 import { SponsoredCard as SponsoredCardType } from '../../types';
 import { radius, space, type } from '../../constants/design';
 import PressableScale from '../ui/PressableScale';
-import { cardLayout } from './CardParts';
+import { CardBottomSpace, cardLayout } from './CardParts';
 
 function SponsoredCard({ card }: { card: SponsoredCardType }) {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const barSpace = useContext(CardBottomSpace);
   const router = useRouter();
   const accent = card.accent ?? colors.accent;
 
@@ -43,7 +44,7 @@ function SponsoredCard({ card }: { card: SponsoredCardType }) {
         </View>
       </LinearGradient>
 
-      <View style={[cardLayout.textPanel, styles.panel, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 66 }]}>
+      <View style={[cardLayout.textPanel, styles.panel, { backgroundColor: colors.bg, paddingBottom: insets.bottom + barSpace + space.md }]}>
         <Text style={[type.overline, { color: accent }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
           {card.source_name}
         </Text>

@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@clerk/clerk-expo';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Speech from 'expo-speech';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
 import Reanimated, { FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { ArrowUpRight, ChevronLeft, Pause, Play, Square } from 'lucide-react-native';
+import { ArrowUpRight, ChevronLeft, ChevronUp, Pause, Play } from 'lucide-react-native';
 import { getBriefing } from '../services/search';
+import { useRcPremium } from '../services/dailyLimit';
+import { briefingPlayer, effRate, fmtTime, positionOf, useBriefingPlayer } from '../services/briefingPlayer';
 import { getInterests } from '../services/profile';
 import { NewsCard } from '../types';
 import { catLabel, displaySource } from '../lib/format';
@@ -16,7 +17,6 @@ import { radius, space, type } from '../constants/design';
 import { BRAND, useTheme } from '../theme';
 import PressableScale from '../components/ui/PressableScale';
 
-const ORDINALS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 
 /** Animated "now playing" bars next to the story being read. */
 function Equalizer({ color }: { color: string }) {
@@ -46,9 +46,11 @@ export default function BriefingScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const [stories, setStories] = useState<NewsCard[] | null>(null);
-  const [current, setCurrent] = useState<number | null>(null); // story being read; -1 = intro
-  const [paused, setPaused] = useState(false);
-  const playing = useRef(false);
+  const p = useBriefingPlayer();
+  const isPlaying = p.status === 'playing' || p.status === 'loading';
+  const active = p.status !== 'idle';
+  const current = active ? p.segments[p.index]?.story ?? null : null;
+  const paused = !isPlaying;
 
   useEffect(() => {
     if (!userId) return;
@@ -63,44 +65,12 @@ export default function BriefingScreen() {
     })();
   }, [userId]);
 
-  const stop = useCallback(() => {
-    playing.current = false;
-    Speech.stop();
-    setCurrent(null);
-    setPaused(false);
-  }, []);
+  // Hand the stories to the shared player; stop talking when this screen goes away.
+  const premium = useRcPremium();
+  useEffect(() => { if (stories?.length) briefingPlayer.load(stories, () => getToken({ template: 'supabase' }), premium); }, [stories]);
+  useEffect(() => { briefingPlayer.setPremium(premium); }, [premium]);
+  useEffect(() => () => briefingPlayer.stop(), []);
 
-  // Stop talking when leaving the screen.
-  useFocusEffect(useCallback(() => stop, [stop]));
-
-  const speakFrom = (i: number) => {
-    if (!stories || !playing.current) return;
-    if (i >= stories.length) {
-      Speech.speak('That’s your briefing. See you tomorrow.', { onDone: stop, onStopped: () => {} });
-      setCurrent(null);
-      return;
-    }
-    setCurrent(i);
-    const s = stories[i];
-    Speech.speak(`${ORDINALS[i]}. ${s.headline}. ${s.body}`, {
-      rate: 1.0,
-      onDone: () => { if (playing.current) speakFrom(i + 1); },
-    });
-  };
-
-  const play = () => {
-    if (!stories?.length) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (paused) { Speech.resume(); setPaused(false); return; }
-    playing.current = true;
-    const day = new Date().toLocaleDateString(undefined, { weekday: 'long' });
-    setCurrent(-1);
-    Speech.speak(`Here’s your HiveMind briefing for ${day}.`, { onDone: () => speakFrom(0) });
-  };
-
-  const pause = () => { Speech.pause(); setPaused(true); };
-
-  const isPlaying = current !== null && !paused;
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -137,24 +107,40 @@ export default function BriefingScreen() {
               </View>
               <Text style={[type.title, { color: colors.text }]}>{s.headline}</Text>
               <Text style={[type.bodySm, { color: colors.muted }]}>{s.body}</Text>
-              <PressableScale
-                style={styles.readLink}
-                onPress={() => WebBrowser.openBrowserAsync(s.source_url)}
-                accessibilityRole="link"
-              >
-                <Text style={[type.label, { color: colors.text }]}>Read full story</Text>
-                <ArrowUpRight size={14} color={colors.text} strokeWidth={2.2} />
-              </PressableScale>
+              <View style={styles.itemLinks}>
+                <PressableScale
+                  style={styles.readLink}
+                  onPress={() => { briefingPlayer.playStory(i); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Listen from story ${i + 1}`}
+                >
+                  <Play size={12} color={colors.brand} fill={colors.brand} />
+                  <Text style={[type.label, { color: colors.brand }]}>Listen</Text>
+                </PressableScale>
+                <PressableScale
+                  style={styles.readLink}
+                  onPress={() => WebBrowser.openBrowserAsync(s.source_url)}
+                  accessibilityRole="link"
+                >
+                  <Text style={[type.label, { color: colors.text }]}>Read full story</Text>
+                  <ArrowUpRight size={14} color={colors.text} strokeWidth={2.2} />
+                </PressableScale>
+              </View>
             </Reanimated.View>
           ))
         )}
       </ScrollView>
 
       {!!stories?.length && (
-        <View style={[styles.player, { bottom: insets.bottom + space.md, backgroundColor: colors.text }]}>
+        <Pressable
+          onPress={() => { Haptics.selectionAsync(); router.push('/briefing-player'); }}
+          style={[styles.player, { bottom: insets.bottom + space.md, backgroundColor: colors.text }]}
+          accessibilityRole="button"
+          accessibilityLabel="Open player"
+        >
           <PressableScale
             style={[styles.playBtn, { backgroundColor: BRAND.honey }]}
-            onPress={isPlaying ? pause : play}
+            onPress={() => briefingPlayer.toggle()}
             haptic
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Pause briefing' : 'Play briefing'}
@@ -163,18 +149,14 @@ export default function BriefingScreen() {
           </PressableScale>
           <View style={{ flex: 1 }}>
             <Text style={[type.callout, { color: colors.bg }]} numberOfLines={1}>
-              {current === null ? 'Listen to your briefing' : current === -1 ? 'Starting…' : `Story ${current + 1} of ${stories.length}`}
+              {current === null ? 'Listen to your briefing' : current < 0 ? 'Intro' : current >= stories.length ? 'Wrapping up' : `Story ${current + 1} of ${stories.length}`}
             </Text>
             <Text style={[type.caption, { color: colors.bg, opacity: 0.6 }]}>
-              About {Math.max(1, Math.round(stories.reduce((n, s) => n + s.body.split(' ').length + 12, 0) / 160))} min · phone voice
+              {active ? `${fmtTime(positionOf(p) / effRate(p))} / ${fmtTime(p.total / effRate(p))}` : `About ${Math.max(1, Math.round(p.total / 60))} min`} · {p.engine === 'ai' ? 'AI voice' : 'phone voice'}
             </Text>
           </View>
-          {current !== null && (
-            <PressableScale onPress={stop} hitSlop={10} accessibilityRole="button" accessibilityLabel="Stop">
-              <Square size={18} color={colors.bg} fill={colors.bg} />
-            </PressableScale>
-          )}
-        </View>
+          <ChevronUp size={20} color={colors.bg} strokeWidth={2.4} />
+        </Pressable>
       )}
     </View>
   );
@@ -187,6 +169,7 @@ const styles = StyleSheet.create({
   item: { paddingVertical: space.lg, paddingHorizontal: space.xs, gap: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: radius.md },
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   num: { fontSize: 22, fontWeight: '800', width: 22 },
+  itemLinks: { flexDirection: 'row', gap: space.lg, marginTop: 2 },
   readLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 2 },
   player: {
     position: 'absolute',
