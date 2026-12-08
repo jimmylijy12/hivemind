@@ -101,7 +101,7 @@ function AuthGate() {
     if (!isLoaded) return;
     const inAuthGroup = segments[0] === '(auth)';
     if (!isSignedIn && !inAuthGroup) {
-      router.replace('/(auth)/sign-in');
+      router.replace('/(auth)/welcome');
     } else if (isSignedIn && inAuthGroup) {
       router.replace('/(tabs)');
     }
@@ -132,6 +132,7 @@ function ThemedRoot() {
     Newsreader_600SemiBold,
     Newsreader_700Bold,
     Newsreader_500Medium_Italic,
+    HiveMindWordmark: require('../assets/fonts/Fraunces-SoftBlack.ttf'),
   });
   const fontsReady = fontsLoaded || !!fontError;
   const splashTriggered = useRef(false);
@@ -139,10 +140,11 @@ function ThemedRoot() {
   // Wait for theme to load from AsyncStorage before mounting splash
   // so we always show the correct background colour without a flash.
   useEffect(() => {
-    if (!themeLoaded || splashTriggered.current) return;
+    // Wait for fonts too, so the wordmark never animates in the fallback font.
+    if (!themeLoaded || !fontsReady || splashTriggered.current) return;
     splashTriggered.current = true;
     setShowSplash(true);
-  }, [themeLoaded]);
+  }, [themeLoaded, fontsReady]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>

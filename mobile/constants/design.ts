@@ -38,6 +38,8 @@ export const fonts = {
   serifSemiBold: 'Newsreader_600SemiBold',
   serifBold: 'Newsreader_700Bold',
   serifItalic: 'Newsreader_500Medium_Italic',
+  /** Logo wordmark: Fraunces Black with the Soft axis at 100 (assets/fonts, OFL). */
+  wordmark: 'HiveMindWordmark',
 } as const;
 
 /** Type scale. Serif styles set fontFamily (custom fonts ignore fontWeight on iOS). */

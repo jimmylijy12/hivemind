@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Text, View, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
 import { useSignIn, useSSO, useSignInWithApple } from '@clerk/clerk-expo';
 import { useRouter, Link } from 'expo-router';
-import GradientText from '../../components/GradientText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { ChevronLeft } from 'lucide-react-native';
 import { useTheme } from '../../theme';
+import { fonts, type } from '../../constants/design';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -89,17 +90,22 @@ export default function SignInScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.container,
-          { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 },
+          { paddingTop: insets.top + (router.canGoBack() ? 8 : 32), paddingBottom: insets.bottom + 24 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {router.canGoBack() && (
+          <TouchableOpacity onPress={() => router.back()} hitSlop={10} style={styles.navBack} accessibilityRole="button" accessibilityLabel="Back">
+            <ChevronLeft size={24} color={colors.text} />
+          </TouchableOpacity>
+        )}
         {/* Wordmark */}
-        <GradientText style={styles.wordmark}>HiveMind</GradientText>
+        <Text style={[styles.wordmark, { color: colors.brand }]}>HiveMind</Text>
 
         {/* Header */}
         <View style={styles.headerWrap}>
-          <Text style={[styles.pageTitle, { color: colors.text }]}>welcome back.</Text>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>Welcome back</Text>
           <Text style={[styles.pageSubtitle, { color: colors.muted }]}>
             Sign in to your account
           </Text>
@@ -181,10 +187,10 @@ export default function SignInScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.muted }]}>Don't have an account? </Text>
-          <Link href="/(auth)/sign-up" asChild>
+          <Text style={[styles.footerText, { color: colors.muted }]}>New here? </Text>
+          <Link href="/(auth)/topics" asChild>
             <TouchableOpacity>
-              <Text style={[styles.footerLink, { color: colors.accent }]}>Sign Up</Text>
+              <Text style={[styles.footerLink, { color: colors.accent }]}>Get started</Text>
             </TouchableOpacity>
           </Link>
         </View>
@@ -198,19 +204,18 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 24,
   },
+  navBack: { alignSelf: 'flex-start', marginLeft: -4, marginBottom: 16, padding: 4 },
   wordmark: {
-    fontSize: 38,
-    fontWeight: '900',
-    letterSpacing: -1,
-    marginBottom: 48,
+    fontFamily: fonts.wordmark,
+    fontSize: 26,
+    letterSpacing: -0.4,
+    marginBottom: 40,
   },
   headerWrap: {
     marginBottom: 36,
   },
   pageTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
+    ...type.display,
     marginBottom: 6,
   },
   pageSubtitle: {

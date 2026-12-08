@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Animated, StyleSheet, LayoutChangeEvent, Dimensions } from 'react-native';
 import { useTheme } from '../theme';
+import { fonts } from '../constants/design';
 
 const WORD = 'HiveMind';
 const CHARS = WORD.split('');
@@ -163,8 +164,8 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   wordmark: {
+    fontFamily: fonts.wordmark,
     fontSize: 56,
-    fontWeight: '900',
-    letterSpacing: -2,
+    letterSpacing: -1.5,
   },
 });

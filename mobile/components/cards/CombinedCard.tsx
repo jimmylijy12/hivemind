@@ -28,7 +28,7 @@ const PRED_COLORS: Record<string, string> = {
   versus: '#E8960F',
   opinion: '#E8960F',
 };
-const PRED_LABELS: Record<string, string> = {
+export const PRED_LABELS: Record<string, string> = {
   prediction: 'Poll',
   versus: 'Versus',
   opinion: 'Your take',
@@ -36,13 +36,13 @@ const PRED_LABELS: Record<string, string> = {
 
 // Yes/No reads naturally as green/red. Versus and opinion options are not "good" vs
 // "bad" answers, so they get neutral colours instead of implying a verdict.
-function optionColors(kind: string) {
+export function optionColors(kind: string) {
   return kind === 'prediction'
     ? { a: '#22C55E', b: '#F43F5E' }
     : { a: '#38BDF8', b: '#A78BFA' };
 }
 
-function getLabels(kind: string, a: string, b: string) {
+export function getLabels(kind: string, a: string, b: string) {
   if (kind === 'prediction') return { a: 'Yes', b: 'No' };
   return { a, b };
 }
@@ -53,7 +53,7 @@ interface Props {
 }
 
 /** One vote option. Its result fill animates as a percentage width on the UI thread. */
-function VotePill({
+export function VotePill({
   label, color, pct, chosen, mine, loading, disabled, onPress, voteBg, textColor,
 }: {
   label: string; color: string; pct: number; chosen: boolean; mine: boolean; loading: boolean;

@@ -30,6 +30,7 @@ import CommentsSheet from '../../components/CommentsSheet';
 import StreakBanner from '../../components/StreakBanner';
 import { useIsFocused } from '@react-navigation/native';
 import { scheduleDailyNotifications } from '../../services/notifications';
+import { applyOnboardingDraft } from '../../services/onboardingDraft';
 
 const EMPTY_IMG = require('../../assets/empty-state.png');
 
@@ -252,7 +253,11 @@ export default function FeedScreen() {
         const token = await getToken({ template: 'supabase' });
         const p = await getProfile(token, userId);
         if (cancelled) return;
-        if (!p || !p.onboarding_complete) { router.replace('/onboarding-age'); return; }
+        // Topics and the sample vote picked before sign-up are saved to the account here.
+        const fromDraft = await applyOnboardingDraft(token, userId, !!p?.onboarding_complete).catch(() => false);
+        if (cancelled) return;
+        if (fromDraft) { router.replace('/onboarding-about'); return; }
+        if (!p || !p.onboarding_complete) { router.replace('/onboarding'); return; }
         setProfile(p);
         const [asyncSeenSet, dbSeenIds] = await Promise.all([
           loadSeenIds(userId),

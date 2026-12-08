@@ -223,7 +223,7 @@ export default function ProfileScreen() {
   const handleSignOut = async () => {
     try {
       await signOut();
-      router.replace('/(auth)/sign-in');
+      router.replace('/(auth)/welcome');
     } catch {}
   };
 
@@ -252,7 +252,7 @@ export default function ProfileScreen() {
               const token = await getToken({ template: 'supabase' });
               if (userId) await deleteUserData(token, userId);
               await user?.delete();
-              router.replace('/(auth)/sign-in');
+              router.replace('/(auth)/welcome');
             } catch (e: any) {
               Alert.alert('Error', e?.errors?.[0]?.message ?? e?.message ?? 'Failed to delete account. Please try again.');
             }
