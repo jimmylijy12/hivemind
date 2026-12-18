@@ -51,15 +51,17 @@ MIN_IMAGE_SIZE = (300, 200)  # smaller og:images are usually logos/placeholders
 # Feeds verified working on 2026-12-07. Removed (dead): Reuters (feeds.reuters.com shut down),
 # rsshub.app AP feeds (403), CNN (not updated since 2023), Yahoo Finance rssindex (404),
 # VentureBeat (stale + 429).
+# Trimmed lightly 2026-12-18 (71 -> 60 feeds): removed only feeds that mostly repeat another feed
+# already in the list (second CNBC feed, Sky home/world vs BBC, Straits Times Asia, BBC tech,
+# Engadget, TechCrunch/Ars AI sub-feeds, Universe Today, Bitcoin Magazine, Yahoo Sports).
+# The full list from 2026-12-07 is in pipeline.backup-2026-12-18.py.
 SOURCES = {
     "politics": [
         "https://feeds.bbci.co.uk/news/rss.xml",
         "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
         "https://www.theguardian.com/world/rss",
-        "https://feeds.skynews.com/feeds/rss/home.xml",
         "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
         "https://www.straitstimes.com/news/world/rss.xml",
-        "https://www.straitstimes.com/news/asia/rss.xml",
         "https://feeds.npr.org/1001/rss.xml",
         "https://thehill.com/news/feed/",
         "https://rss.politico.com/politics-news.xml",
@@ -72,16 +74,12 @@ SOURCES = {
         "https://arstechnica.com/feed/",
         "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=10416",
         "https://www.wired.com/feed/rss",
-        "https://www.engadget.com/rss.xml",
         "https://www.theregister.com/headlines.atom",
-        "https://feeds.bbci.co.uk/news/technology/rss.xml",
     ],
     "ai": [
         "https://www.technologyreview.com/feed/",
         "https://www.marktechpost.com/feed/",
         "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
-        "https://techcrunch.com/category/artificial-intelligence/feed/",
-        "https://arstechnica.com/ai/feed/",
         "https://the-decoder.com/feed/",
     ],
     "space": [
@@ -89,26 +87,22 @@ SOURCES = {
         "https://www.space.com/feeds/all",
         "https://spacenews.com/feed/",
         "https://spaceflightnow.com/feed/",
-        "https://www.universetoday.com/feed/",
     ],
     "crypto": [
         "https://www.coindesk.com/arc/outboundfeeds/rss/",
         "https://cointelegraph.com/rss",
         "https://decrypt.co/feed",
         "https://www.theblock.co/rss.xml",
-        "https://bitcoinmagazine.com/.rss/full/",
     ],
     "finance": [
         "https://feeds.marketwatch.com/marketwatch/topstories/",
         "https://www.investing.com/rss/news.rss",
         "https://feeds.bbci.co.uk/news/business/rss.xml",
         "https://www.cnbc.com/id/100003114/device/rss/rss.html",
-        "https://www.cnbc.com/id/10000664/device/rss/rss.html",
         "https://feeds.bloomberg.com/markets/news.rss",
     ],
     "war": [
         "https://feeds.bbci.co.uk/news/world/rss.xml",
-        "https://feeds.skynews.com/feeds/rss/world.xml",
         "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511",
         "https://www.aljazeera.com/xml/rss/all.xml",
         "https://www.france24.com/en/rss",
@@ -122,7 +116,6 @@ SOURCES = {
         "https://www.skysports.com/rss/12040",
         "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=10296",
         "https://www.cbssports.com/rss/headlines/",
-        "https://sports.yahoo.com/rss/",
     ],
     "health": [
         "https://www.statnews.com/feed/",
@@ -148,6 +141,15 @@ SOURCES = {
         "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
     ],
 }
+
+# Titles/URLs that are never news cards. Kept deliberately narrow: only patterns Claude rejected
+# every time in the Dec 2026 run logs.
+NON_NEWS = re.compile(
+    r"\b(sponsored|advertorial|paid (post|content)|partner content|podcast|where to (watch|stream)"
+    r"|how to watch|betting (guide|sites|odds)|best .{0,30}(sites|apps) (for|to)|promo code"
+    r"|on this day|advent calendar|gift guide|deals? of the day|crossword|wordle|horoscope)\b"
+    r"|^papers:|\bcartoon$", re.I)
+NON_NEWS_URL = re.compile(r"/(sponsored|partner-content|podcasts?|betting|deals|coupons)/", re.I)
 
 CATEGORIES = [
     "politics", "tech", "ai", "space", "crypto", "finance", "war", "sports",
@@ -840,16 +842,46 @@ def run_pipeline():
         except anthropic.AuthenticationError:
             sys.exit("ANTHROPIC_API_KEY is missing or invalid - add it to .env")
 
+        # 0. Drop repeats of the same story BEFORE paying for a summary: compare raw RSS titles
+        #    with cards from the last 48h and with each other.
+        recent_headlines = load_recent_headlines()
+        kept, seen = [], []
+        for a in articles:
+            words = headline_words(a["title"])
+            if is_duplicate_story(a["title"], recent_headlines) or (
+                    len(words) >= 3 and any(len(words & w) / len(words) > 0.6 for w in seen)):
+                mark_processed(a["link"])
+                continue
+            seen.append(words); kept.append(a)
+        log(f"Pre-summary dedupe: {len(articles) - len(kept)} repeat stories dropped, {len(kept)} left")
+        articles = kept
+
         # 1. Fetch article pages.
         with ThreadPoolExecutor(8) as pool:
             articles = list(pool.map(prepare_article, articles))
+
+        # 1b. Pages we couldn't read (paywall, video page, JS-only site) with a near-empty RSS
+        #     summary: Claude skips these every time as "too thin", so don't pay to ask it.
+        def thin(a):
+            rss = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", a["summary"])).strip()
+            return len(a["text"]) < 200 and len(rss) < 160
+        for a in [a for a in articles if thin(a)]:
+            log(f"  Skipped (no readable text): {a['title'][:70]}")
+            mark_processed(a["link"])
+        articles = [a for a in articles if not thin(a)]
+
+        # 1c. Obvious non-news by title or URL (ads, podcasts, streaming guides, betting guides,
+        #     anniversary pieces): Claude rejects these every time, so don't pay to ask it.
+        for a in [a for a in articles if NON_NEWS.search(a["title"]) or NON_NEWS_URL.search(a["link"])]:
+            log(f"  Skipped (non-news): {a['title'][:70]}")
+            mark_processed(a["link"])
+        articles = [a for a in articles if not (NON_NEWS.search(a["title"]) or NON_NEWS_URL.search(a["link"]))]
 
         # 2. Summaries (one batch).
         summaries = run_claude_jobs(
             {f"s-{i}": summary_job(a, a["text"]) for i, a in enumerate(articles)}, "Summaries")
 
         # 3. Save cards.
-        recent_headlines = load_recent_headlines()
         counts = {"saved": 0, "skipped": 0, "duplicate": 0, "error": 0}
         cards = []
 
