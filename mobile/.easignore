@@ -4,3 +4,4 @@ android/build
 .git
 landing
 *.md
+store-assets/

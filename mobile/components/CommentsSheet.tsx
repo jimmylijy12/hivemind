@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Text, View, TextInput, TouchableOpacity, FlatList, StyleSheet, Modal, Platform, ActivityIndicator, Animated, PanResponder, useWindowDimensions, Keyboard, Alert } from 'react-native';
+import { Image, Text, View, TextInput, TouchableOpacity, FlatList, StyleSheet, Modal, Platform, ActivityIndicator, Animated, PanResponder, useWindowDimensions, Keyboard, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { X, Send, MoreHorizontal } from 'lucide-react-native';
 import { useAuth, useUser } from '@clerk/clerk-expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
-import { useTheme } from '../theme';
+import { BRAND, useTheme } from '../theme';
 import { fetchComments, addComment, deleteComment, reportComment, containsObjectionable, Comment } from '../services/comments';
 import { timeAgo as relTime } from '../lib/format';
 
@@ -198,16 +198,27 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
 
   const renderComment = ({ item }: { item: Comment }) => (
     <View style={[styles.commentRow, { borderBottomColor: borderColor }]}>
-      <View style={[styles.commentAvatar, { backgroundColor: '#E8960F' }]}>
-        <Text style={styles.commentAvatarText}>
-          {item.username.charAt(0).toUpperCase()}
-        </Text>
-      </View>
+      {item.is_official ? (
+        <View style={[styles.commentAvatar, { backgroundColor: BRAND.honey + '33' }]}>
+          <Image source={require('../assets/mascot-happy.png')} style={styles.officialAvatar} resizeMode="contain" />
+        </View>
+      ) : (
+        <View style={[styles.commentAvatar, { backgroundColor: '#E8960F' }]}>
+          <Text style={styles.commentAvatarText}>
+            {item.username.charAt(0).toUpperCase()}
+          </Text>
+        </View>
+      )}
       <View style={styles.commentBody}>
         <View style={styles.commentHeader}>
           <Text style={[styles.commentUsername, { color: primaryText }]}>
             {item.username}
           </Text>
+          {item.is_official ? (
+            <View style={[styles.officialBadge, { backgroundColor: BRAND.honey }]} accessibilityLabel="Official HiveMind team account">
+              <Text style={[styles.officialBadgeText, { color: BRAND.onHoney }]}>HiveMind team</Text>
+            </View>
+          ) : null}
           <Text style={[styles.commentTime, { color: secondaryText }]}>
             {timeAgo(item.created_at)}
           </Text>
@@ -317,6 +328,9 @@ export default function CommentsSheet({ cardId, onClose, onCommentAdded }: Props
 }
 
 const styles = StyleSheet.create({
+  officialAvatar: { width: 26, height: 26 },
+  officialBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  officialBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.2 },
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',

@@ -1,3 +1,4 @@
+import { ALL_CATEGORIES } from '../constants/categories';
 import { db } from './supabase';
 import { likeCounts, voteCounts } from './counts';
 import { assembleFeed } from '../lib/feed';
@@ -59,7 +60,7 @@ export async function searchNewsCards(
   const terms = searchTerms(query.slice(0, 100));
   if (terms.length === 0) return [];
   const client = db(token);
-  let q = client.from('news_cards').select('*');
+  let q = client.from('news_cards').select('*').in('category', ALL_CATEGORIES);
   for (const t of terms) {
     const pattern = ilikePattern(t);
     q = q.or(`headline.ilike.${pattern},body.ilike.${pattern}`); // successive .or() calls are ANDed
@@ -93,6 +94,7 @@ async function rankTrending(client: ReturnType<typeof db>, limit: number): Promi
     .from('news_cards')
     .select('*')
     .gte('published_at', since)
+    .in('category', ALL_CATEGORIES)
     .order('published_at', { ascending: false })
     .limit(200);
   const news = (data ?? []) as NewsCard[];

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CombinedCard from '../components/cards/CombinedCard';
@@ -12,11 +12,12 @@ import { useTheme } from '../theme';
 const SCREEN_H = Dimensions.get('window').height;
 
 /** Dev-only: renders the newest prediction card so the vote UI can be checked without
- * scrolling the feed. hivemind://test-combined-card */
+ * scrolling the feed. hivemind://test-combined-card (optional ?q=text picks a question) */
 export default function TestCombinedCardScreen() {
   const { getToken } = useAuth();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { q } = useLocalSearchParams<{ q?: string }>();
   const [card, setCard] = useState<{ news: NewsCard; prediction: Prediction & { news_card: NewsCard } } | null>(null);
   const [error, setError] = useState('');
 
@@ -24,15 +25,16 @@ export default function TestCombinedCardScreen() {
     if (!__DEV__) return;
     (async () => {
       const client = db(await getToken({ template: 'supabase' }));
-      const { data: preds, error: e } = await client
+      let query = client
         .from('predictions').select('*').eq('status', 'live')
-    .or(`resolves_at.is.null,resolves_at.gt.${new Date().toISOString()}`).eq('type', 'prediction')
-        .order('created_at', { ascending: false }).limit(1);
+        .or(`resolves_at.is.null,resolves_at.gt.${new Date().toISOString()}`).eq('type', 'prediction');
+      if (q) query = query.ilike('question', `%${q}%`);
+      const { data: preds, error: e } = await query.order('created_at', { ascending: false }).limit(1);
       if (e || !preds?.length) { setError(e?.message ?? 'No live predictions'); return; }
       const { data: news } = await client.from('news_cards').select('*').eq('id', preds[0].news_card_id).single();
       if (news) setCard({ news, prediction: { ...preds[0], news_card: news } });
     })().catch((e) => setError(String(e)));
-  }, []);
+  }, [q]);
 
   if (!__DEV__) return <Redirect href="/" />;
   return (

@@ -1,4 +1,5 @@
 import { db } from './supabase';
+import { ALL_CATEGORIES } from '../constants/categories';
 import { voteCounts as fetchVoteCounts } from './counts';
 
 const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
@@ -38,7 +39,7 @@ export async function getLivePredictions(
     .order('published_at', { ascending: false })
     .limit(200);
 
-  if (category) newsQuery = newsQuery.eq('category', category);
+  newsQuery = category ? newsQuery.eq('category', category) : newsQuery.in('category', ALL_CATEGORIES);
 
   const { data: newsCards } = await newsQuery;
   if (!newsCards || newsCards.length === 0) return [];
