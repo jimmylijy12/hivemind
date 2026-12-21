@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { catLabel } from '../lib/format';
 import { Text, View, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, Dimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
@@ -19,9 +20,6 @@ import CommentsSheet from '../components/CommentsSheet';
 
 const SCREEN_H = Dimensions.get('window').height;
 
-function catLabel(cat: string): string {
-  return cat === 'ai' ? 'AI' : cat.charAt(0).toUpperCase() + cat.slice(1);
-}
 
 export default function FeedCategoryScreen() {
   const { category } = useLocalSearchParams<{ category: string }>();
