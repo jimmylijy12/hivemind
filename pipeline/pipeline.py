@@ -55,17 +55,14 @@ MIN_IMAGE_SIZE = (300, 200)  # smaller og:images are usually logos/placeholders
 # already in the list (second CNBC feed, Sky home/world vs BBC, Straits Times Asia, BBC tech,
 # Engadget, TechCrunch/Ars AI sub-feeds, Universe Today, Bitcoin Magazine, Yahoo Sports).
 # The full list from 2026-12-07 is in pipeline.backup-2026-12-18.py.
+# Refocused 2026-12-21 (60 -> 25 feeds): AI/tech, markets and crypto, plus 4 world-headline
+# feeds. Added CNBC Technology and DL News. The 60-feed list is in pipeline.backup-2026-12-21.py.
 SOURCES = {
+    # Small world-headlines section so big stories still show up.
     "politics": [
         "https://feeds.bbci.co.uk/news/rss.xml",
-        "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
-        "https://www.theguardian.com/world/rss",
         "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
-        "https://www.straitstimes.com/news/world/rss.xml",
         "https://feeds.npr.org/1001/rss.xml",
-        "https://thehill.com/news/feed/",
-        "https://rss.politico.com/politics-news.xml",
-        "https://www.pbs.org/newshour/feeds/rss/headlines",
         "https://www.axios.com/feeds/feed.rss",
     ],
     "tech": [
@@ -75,6 +72,7 @@ SOURCES = {
         "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=10416",
         "https://www.wired.com/feed/rss",
         "https://www.theregister.com/headlines.atom",
+        "https://www.cnbc.com/id/19854910/device/rss/rss.html",          # NEW: CNBC Technology
     ],
     "ai": [
         "https://www.technologyreview.com/feed/",
@@ -82,17 +80,12 @@ SOURCES = {
         "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
         "https://the-decoder.com/feed/",
     ],
-    "space": [
-        "https://www.nasa.gov/feed/",
-        "https://www.space.com/feeds/all",
-        "https://spacenews.com/feed/",
-        "https://spaceflightnow.com/feed/",
-    ],
     "crypto": [
         "https://www.coindesk.com/arc/outboundfeeds/rss/",
         "https://cointelegraph.com/rss",
         "https://decrypt.co/feed",
         "https://www.theblock.co/rss.xml",
+        "https://www.dlnews.com/arc/outboundfeeds/rss/",                 # NEW: DL News (regulation, stablecoins, TradFi x crypto)
     ],
     "finance": [
         "https://feeds.marketwatch.com/marketwatch/topstories/",
@@ -100,45 +93,6 @@ SOURCES = {
         "https://feeds.bbci.co.uk/news/business/rss.xml",
         "https://www.cnbc.com/id/100003114/device/rss/rss.html",
         "https://feeds.bloomberg.com/markets/news.rss",
-    ],
-    "war": [
-        "https://feeds.bbci.co.uk/news/world/rss.xml",
-        "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511",
-        "https://www.aljazeera.com/xml/rss/all.xml",
-        "https://www.france24.com/en/rss",
-        "https://kyivindependent.com/news-archive/rss/",
-        "https://www.defensenews.com/arc/outboundfeeds/rss/",
-        "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
-    ],
-    "sports": [
-        "https://www.espn.com/espn/rss/news",
-        "https://feeds.bbci.co.uk/sport/rss.xml",
-        "https://www.skysports.com/rss/12040",
-        "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=10296",
-        "https://www.cbssports.com/rss/headlines/",
-    ],
-    "health": [
-        "https://www.statnews.com/feed/",
-        "https://feeds.bbci.co.uk/news/health/rss.xml",
-        "https://www.theguardian.com/society/health/rss",
-    ],
-    "science": [
-        "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
-        "https://www.newscientist.com/feed/home/",
-        "https://www.sciencedaily.com/rss/top/science.xml",
-        "https://www.theguardian.com/science/rss",
-    ],
-    "climate": [
-        "https://www.theguardian.com/environment/climate-crisis/rss",
-        "https://insideclimatenews.org/feed/",
-        "https://grist.org/feed/",
-        "https://www.carbonbrief.org/feed/",
-    ],
-    "entertainment": [
-        "https://variety.com/feed/",
-        "https://www.hollywoodreporter.com/feed/",
-        "https://deadline.com/feed/",
-        "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
     ],
 }
 
@@ -602,36 +556,39 @@ Suggested category: {article['category']}
     return (SUMMARY_SYSTEM, user, SUMMARY_SCHEMA, "low")
 
 
-PREDICTION_SYSTEM = """You write one question per news card for HiveMind, a news app where users vote on questions in the style of prediction markets such as Polymarket and Kalshi.
+PREDICTION_SYSTEM = """You write one question per news card for HiveMind, a news app for people who follow AI, tech, markets and crypto. Readers vote on each question and see what the crowd thinks, in the style of prediction markets such as Polymarket and Kalshi, but with no money involved.
 
 Pick the question type in this priority order:
 
-1. versus (highest priority) - when the story involves two named entities that compete, race, or conflict.
-   - Companies: "Will OpenAI or Anthropic IPO first?"
-   - Countries: "Will the US or China land on the moon next?"
-   - People: "Musk or Bezos - who reaches Mars first?"
-   - Teams/players: "Sinner or Alcaraz - who wins Wimbledon?"
-   - option_a and option_b are the two entity names only, 1-4 words each.
-
-2. prediction - a single clear future outcome that can be verified on a specific date.
-   - "Will Bitcoin close above $X on <date>?", "Will the Fed cut rates at its next meeting?"
+1. prediction (highest priority) - a single measurable outcome that can be checked on a specific date.
+   - Prices: "Will Bitcoin close above $X on <date>?", "Will Nvidia close above $X on <date>?"
+   - Earnings: "Will Apple beat revenue estimates when it reports on <date>?"
+   - Rates and macro: "Will the Fed cut rates at its <date> meeting?", "Will US CPI for <month> come in above X%?"
+   - Launches and deals: "Will OpenAI release <named model> by <date>?", "Will the SEC approve <named ETF> by <date>?"
    - options are "Yes" and "No".
 
-3. opinion - only when neither of the above fits.
-   - "Should the US ban TikTok?"
+2. versus - when the story names two competing companies, coins, countries or people.
+   - "OpenAI or Anthropic - who IPOs first?", "Will ETH or SOL gain more by <date>?"
+   - option_a and option_b are the two names only, 1-4 words each.
+
+3. opinion - only when no measurable outcome exists.
+   - Ask about impact or direction, e.g. "Will this export ban help or hurt Nvidia?"
    - options are two clear opposing stances, 1-6 words each.
 
 Rules:
-- If two named competing entities appear in the headline or body, use versus. Do not use versus to pick two of several contenders (e.g. two of six award nominees); ask a yes/no prediction about one named contender instead.
+- Never give or imply investment advice. No "Should you buy/sell/hold" questions, no "Is X a good investment", no options like "Buy" or "Sell".
+- Price thresholds must sit close to the price stated in the story (within about 10% for stocks and indices, 20% for crypto). If the story gives no current price, do not ask a price question.
+- Prefer short horizons: resolves_at between 3 and 45 days after today's date, unless the story names a later scheduled event (an earnings date, a meeting, a launch date).
+- If two named competitors appear in the headline or body, versus is allowed, but a measurable prediction about one of them is preferred.
+- Do not use versus to pick two of several contenders; ask a yes/no prediction about one named contender instead.
 - option_a and option_b must be mutually exclusive and together cover every outcome.
 - Never ask something the article already answers.
-- The outcome must be genuinely uncertain: no thresholds that are already met or wildly out of reach given figures in the story, and no outcomes that are near-certain (e.g. comparing a company that is shutting down with a rival).
-- Stay on the story: do not bring in companies, people, or metrics the story does not mention.
+- The outcome must be genuinely uncertain: no thresholds already met or wildly out of reach, no near-certain outcomes.
+- Stay on the story: do not bring in companies, coins, people or metrics the story does not mention.
 - Use explicit dates, never relative phrases like "next week" or "this month".
-- Prefer prediction or versus; use opinion only when no verifiable future outcome exists.
-- resolves_at: a specific date AFTER today's date (given in the message) for versus and prediction, formatted YYYY-MM-DD; null for opinion.
-- resolution_criteria: for prediction, the exact checkable metric, threshold and date; for versus, what winning means; for opinion, the word "opinion".
-- resolution_source_url: for prediction, a specific real page where the outcome can be checked; for versus, a plausible authoritative source; for opinion, the article URL.
+- resolves_at: a specific date AFTER today's date (given in the message) for prediction and versus, formatted YYYY-MM-DD; null for opinion.
+- resolution_criteria: for prediction, the exact metric, threshold, date and closing time/time zone where relevant; for versus, what winning means; for opinion, the word "opinion".
+- resolution_source_url: a specific authoritative page where the outcome can be checked: the company's investor-relations page, federalreserve.gov, sec.gov, bls.gov, an exchange's quote page, or CoinGecko/CoinMarketCap for crypto prices. For opinion, the article URL.
 - Set skip to true only if the story is genuinely too trivial for any question; then leave the other text fields empty."""
 
 PREDICTION_SCHEMA = {
