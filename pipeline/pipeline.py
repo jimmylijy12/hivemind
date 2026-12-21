@@ -105,10 +105,8 @@ NON_NEWS = re.compile(
     r"|^papers:|\bcartoon$", re.I)
 NON_NEWS_URL = re.compile(r"/(sponsored|partner-content|podcasts?|betting|deals|coupons)/", re.I)
 
-CATEGORIES = [
-    "politics", "tech", "ai", "space", "crypto", "finance", "war", "sports",
-    "health", "science", "climate", "entertainment",
-]
+# Focus since 2026-12-21: AI/tech, markets, crypto. "politics" is shown as "World" in the app.
+CATEGORIES = ["politics", "tech", "ai", "crypto", "finance"]
 VALID_CATEGORIES = set(CATEGORIES)
 PREDICTION_CATEGORIES = set(CATEGORIES)
 PREDICTION_TYPES = ["versus", "prediction", "opinion"]
@@ -515,7 +513,7 @@ Rules:
 - Use ONLY facts stated in the provided material. Never add facts, numbers, names, or quotes that are not there.
 - headline: under 15 words, neutral tone, no clickbait.
 - body: 3-4 sentences, factual, no opinion.
-- category: the best fit from: {", ".join(CATEGORIES)}. "war" covers armed conflict, military and defence; "politics" covers government, elections, diplomacy and general world news; "health" covers medicine, public health, drugs and healthcare policy; "science" covers research and discoveries outside space; "climate" covers climate change, energy transition, extreme weather and environment; "entertainment" covers the film, TV, music, streaming and gaming industries (releases, box office, awards, deals).
+- category: the best fit from: {", ".join(CATEGORIES)}. "ai" covers AI models, labs, chips built for AI and AI policy; "tech" covers other technology, Big Tech, gadgets, startups and space companies; "finance" covers markets, stocks, earnings, the economy, central banks and company deals; "crypto" covers cryptocurrencies, stablecoins, exchanges and crypto regulation; "politics" covers all other world news (government, elections, diplomacy, conflict, health, science, climate).
 
 Set skip to true (and leave the other text fields empty) if any of these apply:
 - lifestyle, food, celebrity gossip, or human-interest content (including film/TV trailers, reviews and anniversary retrospectives). Entertainment industry news (releases, box office, awards, deals, earnings) is fine.
