@@ -479,7 +479,7 @@ export default function FeedScreen() {
     { key: 'all', label: 'For You' },
     ...categories.map((c) => ({
       key: c as Category,
-      label: c === 'ai' ? 'AI' : c.charAt(0).toUpperCase() + c.slice(1),
+      label: catLabel(c),
     })),
   ];
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { catLabel } from '../../lib/format';
 import { type, space, radius } from '../../constants/design';
 import { Text, View, FlatList, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import { useAuth } from '@clerk/clerk-expo';
@@ -23,9 +24,6 @@ const PRED_COLORS: Record<string, string> = {
   opinion: '#E8960F',
 };
 
-function catLabel(cat: string): string {
-  return cat === 'ai' ? 'AI' : cat.charAt(0).toUpperCase() + cat.slice(1);
-}
 
 function getLabels(type: string, a: string, b: string): { a: string; b: string } {
   if (type === 'prediction') return { a: 'Yes', b: 'No' };
