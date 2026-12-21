@@ -189,7 +189,7 @@ export default function FeedScreen() {
       const token = await getToken({ template: 'supabase' });
       const tab = activeTabRef.current;
       const cats = tab === 'all'
-        ? (categoriesRef.current.length ? categoriesRef.current : ['tech', 'ai'] as Category[])
+        ? (categoriesRef.current.length ? categoriesRef.current : ['ai', 'tech', 'finance', 'crypto'] as Category[])
         : [tab];
       const seen = Array.from(seenIds.current);
 
@@ -267,7 +267,7 @@ export default function FeedScreen() {
         seenIds.current = new Set([...asyncSeenSet, ...dbSeenIds]);
         const cats = await getInterests(token, userId);
         if (cancelled) return;
-        const resolved = cats.length ? cats : ['tech', 'ai'] as Category[];
+        const resolved = cats.length ? cats : ['ai', 'tech', 'finance', 'crypto'] as Category[];
         categoriesRef.current = resolved;
         setCategories(resolved);
 
@@ -323,7 +323,7 @@ export default function FeedScreen() {
               paywallLockedRef.current = false;
             }
           }
-          const resolved = (cats.length ? cats : ['tech', 'ai']) as Category[];
+          const resolved = (cats.length ? cats : ['ai', 'tech', 'finance', 'crypto']) as Category[];
           const currentCats = categoriesRef.current;
           const categoriesChanged =
             resolved.length !== currentCats.length ||

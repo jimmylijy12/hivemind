@@ -54,12 +54,13 @@ export function getShowcase(limit = 6): Promise<ShowcaseItem[]> {
     const byId = new Map((data ?? []).map((c: any) => [c.id, c]));
     const seenCats = new Set<string>();
     const out: ShowcaseItem[] = [];
-    // Prefer voted polls across a mix of topics, then any voted poll, then the rest.
+    // Prefer the core topics (AI, tech, markets, crypto) across a mix of topics, then any
+    // core-topic poll, then World stories.
     for (const pass of [0, 1, 2]) {
       for (const p of top) {
         const c = byId.get(p.news_card_id);
         if (!c || out.some((o) => o.id === p.id)) continue;
-        if (pass < 2 && p.totalVotes === 0) continue;
+        if (pass < 2 && p.news_card_category === 'politics') continue;
         if (pass === 0 && seenCats.has(p.news_card_category)) continue;
         seenCats.add(p.news_card_category);
         out.push({ ...p, image_url: c.image_url, body: c.body ?? '' });

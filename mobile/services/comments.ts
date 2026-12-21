@@ -6,19 +6,29 @@ export interface Comment {
   username: string;
   content: string;
   created_at: string;
+  /** Posted by the HiveMind team account (set by the server, can't be faked). */
+  is_official?: boolean;
 }
+
+const COLS = 'id, user_id, username, content, created_at, is_official';
+const COLS_OLD = 'id, user_id, username, content, created_at';
 
 export async function fetchComments(
   token: string | null,
   cardId: string
 ): Promise<Comment[]> {
-  const { data } = await db(token)
+  const query = (cols: string) => db(token)
     .from('comments')
-    .select('id, user_id, username, content, created_at')
+    .select(cols)
     .eq('news_card_id', cardId)
     .order('created_at', { ascending: false })
     .limit(100);
-  return (data ?? []) as Comment[];
+  // Falls back to the old columns if the is_official migration hasn't run yet.
+  let { data, error } = await query(COLS);
+  if (error) ({ data } = await query(COLS_OLD));
+  const rows = (data ?? []) as unknown as Comment[];
+  // Team comments (context on the story) stay at the top.
+  return [...rows.filter((c) => c.is_official), ...rows.filter((c) => !c.is_official)];
 }
 
 export async function addComment(
@@ -31,7 +41,7 @@ export async function addComment(
   const { data, error } = await db(token)
     .from('comments')
     .insert({ news_card_id: cardId, user_id: userId, username, content })
-    .select('id, user_id, username, content, created_at')
+    .select(COLS_OLD)
     .single();
   if (error) return null;
   return data as Comment;

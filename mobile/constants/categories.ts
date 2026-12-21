@@ -16,7 +16,7 @@ export const CATEGORY_COLORS: Record<Category, string> = {
 };
 
 export const CATEGORY_ICONS: Record<Category, string> = {
-  politics: '🏛',
+  politics: '🌍',
   tech: '💻',
   ai: '🤖',
   space: '🚀',
@@ -30,30 +30,19 @@ export const CATEGORY_ICONS: Record<Category, string> = {
   entertainment: '🎬',
 };
 
-export const ALL_CATEGORIES: Category[] = [
-  'politics',
-  'tech',
-  'ai',
-  'space',
-  'crypto',
-  'finance',
-  'war',
-  'sports',
-  // Added 2026-12-07 (the pipeline has feeds for these too)
-  'health',
-  'science',
-  'climate',
-  'entertainment',
-];
+/** Topics shown in the app. Since 2026-12-21 HiveMind covers AI, tech, markets and crypto,
+ * plus a small World section ("politics" in the database). Older categories stay in the
+ * type and colour maps so old cards still render, but are no longer offered or queried. */
+export const ALL_CATEGORIES: Category[] = ['ai', 'tech', 'finance', 'crypto', 'politics'];
 
 /** One-line scope for each topic, shown in Curate and onboarding. */
 export const CATEGORY_DESCRIPTIONS: Record<Category, string> = {
-  politics: 'Elections, government, diplomacy',
-  tech: 'Big Tech, gadgets, startups',
-  ai: 'Models, labs, policy, chips',
+  politics: 'The biggest headlines',
+  tech: 'Big Tech, startups, space',
+  ai: 'Models, labs, chips, policy',
   space: 'Launches, missions, astronomy',
-  crypto: 'Bitcoin, markets, regulation',
-  finance: 'Markets, economy, earnings',
+  crypto: 'Bitcoin, ETFs, stablecoins',
+  finance: 'Stocks, earnings, the Fed',
   war: 'Conflict, defence, security',
   sports: 'Results, transfers, leagues',
   health: 'Medicine, drugs, public health',

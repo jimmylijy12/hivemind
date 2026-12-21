@@ -47,7 +47,7 @@ export default function TopicsStep({
       step={step}
       total={total}
       back={back}
-      title="What are you into?"
+      title="What do you follow?"
       subtitle="Pick at least 2. You can change these any time in Curate."
       cta={left > 0 ? `Pick ${left} more` : 'Continue'}
       ctaDisabled={left > 0}

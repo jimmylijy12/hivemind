@@ -1,3 +1,4 @@
+import { ALL_CATEGORIES } from '../constants/categories';
 import { db } from './supabase';
 import { Category, NewsCard, Profile } from '../types';
 
@@ -168,7 +169,11 @@ export async function getInterests(
     .select('category')
     .eq('user_id', userId);
 
-  return (data ?? []).map((d: { category: string }) => d.category as Category);
+  // Topics retired in the 2026-12-21 refocus (sports, war, ...) are ignored; callers fall
+  // back to the default topics when nothing is left.
+  return (data ?? [])
+    .map((d: { category: string }) => d.category as Category)
+    .filter((c) => ALL_CATEGORIES.includes(c));
 }
 
 export async function completeOnboarding(

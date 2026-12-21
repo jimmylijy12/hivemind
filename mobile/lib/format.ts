@@ -18,7 +18,10 @@ export function fmtCount(n: number): string {
 }
 
 export function catLabel(cat: Category | string): string {
-  return cat === 'ai' ? 'AI' : cat.charAt(0).toUpperCase() + cat.slice(1);
+  if (cat === 'ai') return 'AI';
+  if (cat === 'finance') return 'Markets';
+  if (cat === 'politics') return 'World';
+  return cat.charAt(0).toUpperCase() + cat.slice(1);
 }
 
 /** "www.theguardian.com" -> "theguardian.com" */

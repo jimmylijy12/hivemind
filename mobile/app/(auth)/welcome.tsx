@@ -28,10 +28,10 @@ export default function WelcomeScreen() {
 
       <Animated.View entering={FadeInDown.delay(150).duration(450)} style={styles.copy}>
         <Text style={[type.display, styles.title, { color: colors.text }]} accessibilityRole="header">
-          The news, plus what everyone thinks.
+          AI, markets and crypto in 60 seconds.
         </Text>
         <Text style={[type.bodySm, { color: colors.muted }]}>
-          Quick stories. One question each. Vote and see the result.
+          Quick stories, one question each. See what everyone thinks happens next.
         </Text>
       </Animated.View>
 

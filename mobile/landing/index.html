@@ -3,349 +3,383 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HiveMind: News &amp; Predictions</title>
-  <meta name="description" content="Swipe through breaking news, vote on predictions, and stay ahead of the curve." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <title>HiveMind: News Summary &amp; Polls</title>
+  <meta name="description" content="The day's news from 71 trusted feeds, each story cut to a few sentences. Read one at a time, or listen to your top five. Free on iPhone." />
+  <meta name="apple-itunes-app" content="app-id=6784940498" />
+  <meta name="theme-color" content="#0D0D0D" />
+  <meta name="color-scheme" content="only dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.hivemindnews.xyz/" />
+  <meta property="og:title" content="HiveMind: the news, in short" />
+  <meta property="og:description" content="The day's news from 71 trusted feeds, each story cut to a few sentences. Free on iPhone." />
+  <meta property="og:image" content="https://www.hivemindnews.xyz/assets/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://www.hivemindnews.xyz/" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="assets/fonts/Newsreader_700Bold.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preconnect" href="https://eracccovnhfqjtglfpgi.supabase.co" crossorigin />
   <style>
+    /* Newsreader: the headline serif the app itself uses (constants/design.ts). */
+    @font-face { font-family: "Newsreader"; src: url("assets/fonts/Newsreader_600SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+    @font-face { font-family: "Newsreader"; src: url("assets/fonts/Newsreader_700Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+
+    /* The app's own dark theme (theme.ts). */
     :root {
-      --bg: #FAFAFE;
-      --card: #FFFFFF;
-      --border: rgba(0,0,0,0.07);
-      --text: #0D0D14;
-      --muted: #6B6B80;
-      --accent: #6B3FF6;
+      color-scheme: only dark;
+      --bg: #0D0D0D;
+      --card: #1A1A1A;
+      --border: #2A2A2A;
+      --text: #FFFFFF;
+      --muted: #A3A3A3;
+      --honey: #F5A524;
+      --brand: #F7B23B;
+      --serif: "Newsreader", Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
     html { scroll-behavior: smooth; }
-    body {
-      font-family: 'Inter', -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-    }
-
-    /* ANIMATIONS */
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(36px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes phonesUp {
-      from { opacity: 0; transform: translateY(80px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    .a1 { animation: fadeUp .75s cubic-bezier(.22,1,.36,1) .05s both; }
-    .a2 { animation: fadeUp .75s cubic-bezier(.22,1,.36,1) .18s both; }
-    .a3 { animation: fadeUp .75s cubic-bezier(.22,1,.36,1) .30s both; }
-    .a4 { animation: fadeUp .75s cubic-bezier(.22,1,.36,1) .42s both; }
-    .a5 { animation: phonesUp 1s cubic-bezier(.22,1,.36,1) .65s both; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    img { display: block; max-width: 100%; height: auto; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 6px; }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 28px; }
+    h1, h2, h3 { font-family: var(--serif); font-weight: 700; letter-spacing: -0.6px; line-height: 1.06; }
 
     /* NAV */
-    nav {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 40px; height: 64px;
-      background: rgba(255,255,255,0.8);
-      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-      border-bottom: 1px solid var(--border);
+    .nav { display: flex; align-items: center; justify-content: space-between; padding: 24px 0; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand img { width: 34px; height: 34px; border-radius: 8px; }
+    .brand span { font-family: var(--serif); font-weight: 700; font-size: 23px; letter-spacing: -0.3px; }
+    .nav .get { font-size: 15px; font-weight: 600; text-decoration: none; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border); }
+    .nav .get:hover { border-color: #555; }
+
+    .appstore {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: var(--text); color: #000; text-decoration: none;
+      padding: 13px 22px 13px 18px; border-radius: 14px; font-weight: 600; font-size: 17px;
     }
-    .nav-logo {
-      font-size: 18px; font-weight: 900; letter-spacing: -.5px;
-      background: linear-gradient(135deg,#6B3FF6,#3B82F6);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .nav-links { display: flex; gap: 24px; align-items: center; }
-    nav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: color .2s; }
-    nav a:hover { color: var(--text); }
+    .appstore svg { width: 18px; height: 22px; }
+    .appstore:hover { background: #E8E8E8; }
 
     /* HERO */
-    .hero {
-      min-height: 100vh;
-      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-      padding: 160px 24px 0;
-      text-align: center;
-      background: radial-gradient(ellipse 100% 60% at 50% 0%, #DDD7FF 0%, #F2F0FF 50%, #FAFAFE 100%);
-      overflow: hidden;
-    }
-    .badge {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 7px 16px; border-radius: 999px;
-      background: rgba(107,63,246,.1); border: 1px solid rgba(107,63,246,.2);
-      color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 28px;
-    }
-    .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-    .hero h1 {
-      font-size: clamp(48px,8vw,86px); font-weight: 900;
-      letter-spacing: -3px; line-height: 1.02; max-width: 780px; margin-bottom: 22px;
-    }
-    .hero h1 em {
-      font-style: normal;
-      background: linear-gradient(135deg,#6B3FF6 0%,#3B82F6 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .hero p { font-size: clamp(16px,2vw,19px); color: var(--muted); max-width: 460px; margin-bottom: 40px; line-height: 1.7; }
-    .hero-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 80px; }
-    .btn-primary {
-      display: inline-flex; align-items: center; gap: 9px;
-      padding: 14px 26px; border-radius: 999px;
-      background: var(--text); color: #fff;
-      font-size: 15px; font-weight: 700; text-decoration: none;
-      transition: opacity .15s, transform .15s;
-    }
-    .btn-primary:hover { opacity: .85; transform: translateY(-1px); }
-    .btn-secondary {
-      display: inline-flex; align-items: center; gap: 9px;
-      padding: 14px 26px; border-radius: 999px;
-      background: rgba(255,255,255,.7); border: 1px solid var(--border);
-      color: var(--text); font-size: 15px; font-weight: 600; text-decoration: none;
-      backdrop-filter: blur(8px); transition: background .15s, transform .15s;
-    }
-    .btn-secondary:hover { background: #fff; transform: translateY(-1px); }
+    .hero { text-align: center; padding-top: 56px; }
+    .hero h1 { font-size: clamp(48px, 8vw, 104px); text-wrap: balance; }
+    .hero .lede { margin: 20px auto 0; max-width: 32em; font-size: 20px; color: var(--muted); text-wrap: balance; }
+    .hero .cta { margin-top: 30px; display: flex; justify-content: center; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .hero .cta span { font-size: 15px; color: var(--muted); }
 
-    /* PHONES */
-    .phones {
-      display: flex; align-items: flex-end; justify-content: center;
-      gap: 16px; width: 100%; max-width: 900px; margin: 0 auto;
+    .stage { position: relative; height: 740px; margin-top: 56px; }
+    .stage::before {
+      content: ""; position: absolute; left: 50%; top: 120px; width: 720px; height: 720px; transform: translateX(-50%);
+      border-radius: 50%; background: radial-gradient(closest-side, rgba(245, 165, 36, 0.22), rgba(245, 165, 36, 0) 70%);
     }
-    .phone-wrap { position: relative; flex-shrink: 0; }
-    .phone-wrap.side-left  { transform: rotate(-4deg) translateY(40px); }
-    .phone-wrap.side-right { transform: rotate(4deg) translateY(40px); }
-    .phone-wrap.center     { z-index: 2; }
-    .phone {
-      border-radius: 44px;
-      border: 10px solid #1C1C26;
-      box-shadow: 0 60px 100px rgba(0,0,0,.22), 0 20px 40px rgba(0,0,0,.12);
-      overflow: hidden; position: relative;
-      background: #0E0E12;
+    .device {
+      position: absolute; left: 50%; top: 0; width: 340px; transform: translateX(-50%);
+      padding: 12px; border-radius: 60px; background: #000;
+      box-shadow: 0 0 0 1px #2E2E2E, 0 50px 100px -30px rgba(0, 0, 0, 0.8);
     }
-    .phone.lg { width: 280px; height: 607px; }
-    .phone.sm { width: 240px; height: 520px; }
-    .phone::before {
-      content: ''; position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-      width: 86px; height: 26px; background: #0E0E12;
-      border-radius: 13px; z-index: 10;
+    .device img { border-radius: 48px; }
+    .stage::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 200px;
+      background: linear-gradient(rgba(13, 13, 13, 0), var(--bg));
     }
-    .phone img {
-      width: 100%; height: 100%; object-fit: cover; object-position: top;
-      display: block;
+    .note {
+      position: absolute; width: 290px; text-align: left;
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 16px 20px; font-size: 16px; color: var(--muted); line-height: 1.4;
+      opacity: 0; transform: translateY(10px);
+      animation: noteIn .6s cubic-bezier(.2, .8, .2, 1) forwards;
     }
+    .note b { display: block; color: var(--text); font-size: 17px; margin-bottom: 2px; }
+    .note:nth-of-type(1) { left: 40px; top: 70px; animation-delay: .15s; }
+    .note:nth-of-type(2) { left: 0; top: 250px; animation-delay: .3s; }
+    .note:nth-of-type(3) { left: 60px; top: 430px; animation-delay: .45s; }
+    .note:nth-of-type(4) { right: 30px; top: 90px; animation-delay: .2s; }
+    .note:nth-of-type(5) { right: 0; top: 270px; animation-delay: .35s; }
+    .note:nth-of-type(6) { right: 50px; top: 450px; animation-delay: .5s; }
+    @keyframes noteIn { to { opacity: 1; transform: none; } }
 
-    /* FEATURES , "Simple by design" style */
-    .simple {
-      padding: 120px 24px 100px;
-      max-width: 1100px; margin: 0 auto;
-    }
-    .simple-header { text-align: center; margin-bottom: 64px; }
-    .simple-header h2 {
-      font-size: clamp(32px,5vw,56px); font-weight: 900;
-      letter-spacing: -2px; line-height: 1.05; margin-bottom: 12px;
-    }
-    .simple-header p { font-size: 17px; color: var(--muted); line-height: 1.6; }
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
-    .feature-card {
-      border-radius: 28px;
-      overflow: hidden;
-      background: var(--card);
-      border: 1px solid var(--border);
-      box-shadow: 0 2px 12px rgba(0,0,0,.05);
-      transition: transform .2s, box-shadow .2s;
-    }
-    .feature-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(107,63,246,.1); }
-    .feature-card:nth-child(1) .feature-img-wrap { background: #EDE9FF; }
-    .feature-card:nth-child(2) .feature-img-wrap { background: #E9F4FF; }
-    .feature-card:nth-child(3) .feature-img-wrap { background: #E9FFF0; }
-    .feature-img-wrap {
-      display: flex; align-items: flex-end; justify-content: center;
-      padding: 32px 32px 0; height: 340px;
-    }
-    .feature-phone {
-      width: 140px; height: 300px;
-      border-radius: 30px;
-      overflow: hidden;
-      border: 6px solid #1C1C26;
-      box-shadow: 0 24px 48px rgba(0,0,0,.25);
-      position: relative;
-      background: #0E0E12;
-      flex-shrink: 0;
-    }
-    .feature-phone::before {
-      content: ''; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
-      width: 56px; height: 18px; background: #0E0E12;
-      border-radius: 9px; z-index: 10;
-    }
-    .feature-phone img {
-      width: 100%; height: 100%; object-fit: cover; object-position: top;
-    }
-    .feature-text { padding: 24px 28px 28px; }
-    .feature-text h3 { font-size: 20px; font-weight: 800; letter-spacing: -.5px; margin-bottom: 8px; }
-    .feature-text p { font-size: 14px; color: var(--muted); line-height: 1.65; }
+    /* LIVE FRONT PAGE */
+    .today { padding: 30px 0 100px; }
+    .today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    .today h2 { font-size: clamp(36px, 4.4vw, 54px); }
+    .today-head p { color: var(--muted); font-size: 16px; }
+    .front { margin-top: 32px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
+    .story { background: var(--card); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; }
+    .story:hover { border-color: #444; }
+    .story .img { aspect-ratio: 16 / 9; background: #222 center / cover no-repeat; }
+    .story .body { padding: 18px 22px 22px; }
+    .story .cat { font-size: 13px; font-weight: 600; color: var(--brand); }
+    .story .src { color: var(--muted); font-weight: 400; }
+    .story h3 { margin-top: 6px; font-size: 22px; line-height: 1.2; letter-spacing: -0.3px; }
+    .story p { margin-top: 8px; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
+    .lead .img { aspect-ratio: 16 / 10; }
+    .lead h3 { font-size: 30px; }
+    .lead p { font-size: 17px; }
+    .side { display: grid; gap: 18px; align-content: start; }
+    .side .story { flex-direction: row; }
+    .side .img { aspect-ratio: auto; width: 128px; flex: none; }
+    .side .body { padding: 14px 18px 16px; }
+    .side h3 { font-size: 18px; }
+    .more { margin-top: 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .more .img { aspect-ratio: 16 / 9; }
+    .more h3 { font-size: 19px; }
+    .sources { margin-top: 26px; color: var(--muted); font-size: 15px; max-width: 46em; }
 
-    /* INFO CARDS */
-    .info {
-      padding: 0 24px 100px;
-      max-width: 1100px; margin: 0 auto;
-    }
-    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-    .info-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 22px;
-      padding: 28px 24px; transition: box-shadow .2s, transform .2s;
-      box-shadow: 0 1px 3px rgba(0,0,0,.05);
-    }
-    .info-card:hover { box-shadow: 0 8px 32px rgba(107,63,246,.1); transform: translateY(-2px); }
-    .info-card-icon { font-size: 28px; display: block; margin-bottom: 14px; }
-    .info-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; letter-spacing: -.2px; }
-    .info-card p { font-size: 14px; color: var(--muted); line-height: 1.65; }
+    /* FEATURE ROWS */
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; padding: 72px 0; border-top: 1px solid var(--border); }
+    .row h2 { font-size: clamp(36px, 4.4vw, 54px); }
+    .row p { margin-top: 18px; font-size: 19px; color: var(--muted); max-width: 26em; }
+    .row .shot { justify-self: center; width: 300px; padding: 10px; border-radius: 52px; background: #000; box-shadow: 0 0 0 1px #2E2E2E; }
+    .row .shot img { border-radius: 42px; }
+    .row.flip .shot { order: -1; }
 
-    /* DIVIDER */
-    .divider { height: 1px; background: var(--border); max-width: 1100px; margin: 0 auto; }
+    /* PLANS */
+    .plans-sec { padding: 90px 0; border-top: 1px solid var(--border); }
+    .plans-sec h2 { font-size: clamp(32px, 3.6vw, 44px); }
+    .plans { margin-top: 34px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 760px; }
+    .plan { border: 1px solid var(--border); border-radius: 22px; padding: 26px 28px; background: var(--card); }
+    .plan.pro { border-color: var(--honey); }
+    .plan h3 { font-size: 26px; }
+    .plan.pro h3 { color: var(--brand); }
+    .plan ul { margin-top: 14px; list-style: none; display: grid; gap: 8px; color: var(--muted); }
+    .plan li::before { content: "•"; color: var(--brand); margin-right: 10px; }
 
-    /* FOOTER */
-    footer {
-      border-top: 1px solid var(--border); padding: 28px 24px;
-      text-align: center; color: var(--muted); font-size: 13px; background: var(--bg);
-    }
-    footer a { color: var(--muted); text-decoration: none; }
+    .end { padding: 100px 0 110px; border-top: 1px solid var(--border); text-align: center; }
+    .end h2 { font-size: clamp(36px, 4.6vw, 58px); }
+    .end p { margin-top: 12px; color: var(--muted); font-size: 18px; }
+    .end .appstore { margin-top: 28px; }
+
+    footer { border-top: 1px solid var(--border); padding: 28px 0 40px; font-size: 14px; color: var(--muted); }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+    footer nav { display: flex; gap: 22px; }
+    footer a { text-decoration: none; }
     footer a:hover { color: var(--text); }
-    footer .sep { margin: 0 8px; opacity: .4; }
 
-    @media (max-width: 860px) {
-      .feature-grid { grid-template-columns: 1fr; }
-      .feature-img-wrap { height: 260px; }
-      .phone-wrap.side-left, .phone-wrap.side-right { display: none; }
-      .hero-btns { flex-direction: column; align-items: center; }
-      .btn-primary, .btn-secondary { width: 100%; max-width: 280px; justify-content: center; }
-      nav { padding: 0 20px; }
+    @media (max-width: 1020px) {
+      .stage { height: auto; }
+      .stage::before, .stage::after { display: none; }
+      .device { position: relative; left: auto; transform: none; margin: 0 auto; width: 300px; }
+      .notes { margin-top: 32px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .note { position: static; width: auto; }
+      .front { grid-template-columns: 1fr; }
+      .more { grid-template-columns: 1fr 1fr; }
+      .row { grid-template-columns: 1fr; gap: 44px; padding: 64px 0; text-align: center; }
+      .row p { margin-left: auto; margin-right: auto; }
+      .row.flip .shot { order: 0; }
+      .plans { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .notes, .more { grid-template-columns: 1fr; }
+      .hero .lede { font-size: 18px; }
+      .side .img { width: 96px; }
+      .lead h3 { font-size: 25px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .note { animation: none; opacity: 1; transform: none; }
     }
   </style>
 </head>
 <body>
 
-<nav>
-  <span class="nav-logo">HiveMind</span>
-  <div class="nav-links">
-    <a href="privacy.html">Privacy Policy</a>
-    <a href="terms.html">Terms of Use</a>
-  </div>
-</nav>
-
-<!-- HERO -->
-<section class="hero">
-  <div class="badge a1"><span class="badge-dot"></span> Now available on iOS</div>
-  <h1 class="a2">News that moves.<br /><em>Predictions</em><br />that matter.</h1>
-  <p class="a3">Swipe through curated stories, vote on what happens next, and stay ahead , in a feed built for the way you actually read.</p>
-  <div class="hero-btns a4">
-    <a href="https://apps.apple.com/gh/app/hivemind-news-predictions/id6784940498" class="btn-primary">
-      <svg width="16" height="20" viewBox="0 0 16 20" fill="none"><path d="M13.2 10.06c-.02-2.41 1.97-3.57 2.06-3.62-1.12-1.64-2.87-1.87-3.5-1.89-1.48-.15-2.91.88-3.66.88-.76 0-1.93-.86-3.18-.84-1.63.02-3.14.95-3.98 2.4C-.13 10.35 1.08 14.63 2.7 17c.81 1.17 1.78 2.49 3.05 2.44 1.22-.05 1.68-.79 3.16-.79 1.48 0 1.9.79 3.19.77 1.32-.02 2.15-1.18 2.95-2.36.94-1.35 1.32-2.67 1.34-2.74-.02-.01-2.6-1-2.63-3.96zM10.74 3C11.44 2.17 11.9 1.02 11.77.27 10.78.31 9.6.93 8.87 1.75c-.63.73-1.18 1.88-1.04 2.99 1.1.08 2.23-.55 2.91-1.74z" fill="currentColor"/></svg>
-      Download on iOS
+<header class="wrap">
+  <div class="nav">
+    <a class="brand" href="/" aria-label="HiveMind home">
+      <img src="assets/logo.png" alt="" width="34" height="34" />
+      <span>HiveMind</span>
     </a>
-    <a href="YOUR_PLAY_STORE_LINK" class="btn-secondary">
-      <svg width="16" height="18" viewBox="0 0 16 18" fill="none"><path d="M.38.82C.14 1.08 0 1.5 0 2.03v13.94c0 .53.14.95.38 1.21l.06.06 7.81-7.81v-.18L.44.76.38.82z" fill="#4FC3F7"/><path d="M10.9 11.8l-2.61-2.6v-.2l2.61-2.6.06.03 3.1 1.76c.88.5.88 1.32 0 1.82l-3.1 1.76-.06.03z" fill="#FFD54F"/><path d="M10.96 11.77L8.29 9.1.38 17.01c.29.31.77.35 1.31.04l9.27-5.28" fill="#F48FB1"/><path d="M10.96 6.43L1.69.15C1.15-.16.67-.12.38.19l8.91 8.91 1.67-2.67z" fill="#A5D6A7"/></svg>
-      Get on Android
-    </a>
+    <a class="get" href="https://apps.apple.com/app/id6784940498">Get the app</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero wrap">
+    <h1>The news, in short.</h1>
+    <p class="lede">The day's stories from the BBC, the Guardian, the New York Times and dozens more, each cut to a few sentences. Read them one at a time, or listen to your top five.</p>
+    <div class="cta">
+      <a class="appstore" href="https://apps.apple.com/app/id6784940498">
+        <svg viewBox="0 0 16 20" fill="currentColor" aria-hidden="true"><path d="M13.2 10.06c-.02-2.41 1.97-3.57 2.06-3.62-1.12-1.64-2.87-1.87-3.5-1.89-1.48-.15-2.91.88-3.660.88-.76 0-1.93-.86-3.18-.84-1.63.03-3.14.95-3.98 2.41-1.71 2.95-.44 7.31 1.22 9.7.81 1.17 1.78 2.48 3.04 2.43 1.22-.05 1.68-.79 3.16-.79 1.47 0 1.89.79 3.18.76 1.32-.02 2.15-1.19 2.95-2.37.93-1.36 1.31-2.68 1.33-2.75-.03-.01-2.55-.98-2.62-3.92zM10.78 2.98c.67-.82 1.13-1.95 1-3.08-.97.04-2.14.65-2.84 1.46-.62.72-1.17 1.88-1.02 2.98 1.08.08 2.19-.55 2.86-1.36z"/></svg>
+        Download on the App Store
+      </a>
+      <span>Free on iPhone</span>
+    </div>
+
+    <div class="stage">
+      <div class="device"><img src="assets/screens/feed.jpg" width="640" height="1391" alt="A HiveMind story: a photo, the headline, a few sentences of summary and a link to the original article" /></div>
+      <div class="notes">
+        <div class="note"><b>71 news feeds</b>Checked through the day, so the feed stays current</div>
+        <div class="note"><b>A few sentences each</b>The facts of the story, without the filler</div>
+        <div class="note"><b>Always the source</b>Every story links to the original article</div>
+        <div class="note"><b>12 topics</b>Politics, AI, space, sport, climate and more</div>
+        <div class="note"><b>Today in 5</b>Your top stories, read aloud in about 3 minutes</div>
+        <div class="note"><b>Ask about any story</b>Get context and background, drawn from the article</div>
+      </div>
+    </div>
   </div>
 
-  <div class="phones a5">
-    <div class="phone-wrap side-left">
-      <div class="phone sm">
-        <img src="screenshots/feed-sports.png" alt="HiveMind sports feed" />
+  <!-- Filled from the live app on each visit; stays hidden if it can't load. Nothing about the news is written here. -->
+  <section class="today" id="today" hidden aria-labelledby="today-title">
+    <div class="wrap">
+      <div class="today-head">
+        <h2 id="today-title">Today on HiveMind</h2>
+        <p id="updated"></p>
       </div>
-    </div>
-    <div class="phone-wrap center">
-      <div class="phone lg">
-        <img src="screenshots/feed-politics.png" alt="HiveMind politics feed with prediction" />
+      <div class="front">
+        <div id="lead"></div>
+        <div class="side" id="side"></div>
       </div>
+      <div class="more" id="more"></div>
+      <p class="sources">Summaries are written by AI from the original reporting and labelled that way in the app.</p>
     </div>
-    <div class="phone-wrap side-right">
-      <div class="phone sm">
-        <img src="screenshots/predictions.png" alt="HiveMind predictions" />
-      </div>
-    </div>
-  </div>
-</section>
+  </section>
 
-<!-- SIMPLE BY DESIGN -->
-<section class="simple">
-  <div class="simple-header">
-    <h2>Simple by design.</h2>
-    <p>Every feature built to fit naturally into the way you consume news.</p>
+  <div class="wrap">
+    <section class="row">
+      <div>
+        <h2>Only the topics you care about.</h2>
+        <p>Pick from twelve, and your feed mixes them. Tap any topic to read it on its own.</p>
+      </div>
+      <div class="shot"><img src="assets/screens/topics.jpg" width="640" height="1390" loading="lazy" alt="The Curate screen with topics like Politics, Tech, AI, Crypto and Sports selected" /></div>
+    </section>
+
+    <section class="row flip">
+      <div>
+        <h2>Or just listen.</h2>
+        <p>Today in 5 reads your five biggest stories aloud in about three minutes. It keeps playing with the screen locked, and you can skip, rewind or speed it up.</p>
+      </div>
+      <div class="shot"><img src="assets/screens/today-in-5.jpg" width="640" height="1390" loading="lazy" alt="Today in 5, with a Listen button on each story and a player at the bottom" /></div>
+    </section>
+
+    <section class="row">
+      <div>
+        <h2>Then make your call.</h2>
+        <p>Each story ends with a quick yes-or-no question about what happens next. Answer it if you like, and see what everyone else thinks.</p>
+      </div>
+      <div class="shot"><img src="assets/screens/predictions.jpg" width="640" height="1390" loading="lazy" alt="The Predictions tab listing open yes-or-no questions, filterable by topic" /></div>
+    </section>
   </div>
-  <div class="feature-grid">
-    <div class="feature-card">
-      <div class="feature-img-wrap">
-        <div class="feature-phone">
-          <img src="screenshots/feed-finance.png" alt="Full-screen news card" />
+
+  <section class="plans-sec">
+    <div class="wrap">
+      <h2>Free to use</h2>
+      <div class="plans">
+        <div class="plan">
+          <h3>Free</h3>
+          <ul>
+            <li>10 stories a day</li>
+            <li>Today in 5, with 1 narrator voice</li>
+            <li>5 Ask questions a day</li>
+            <li>Every question and result</li>
+          </ul>
+        </div>
+        <div class="plan pro">
+          <h3>Premium</h3>
+          <ul>
+            <li>Unlimited stories</li>
+            <li>13 narrator voices</li>
+            <li>50 Ask questions a day</li>
+            <li>No promo cards</li>
+          </ul>
         </div>
       </div>
-      <div class="feature-text">
-        <h3>Full-screen stories</h3>
-        <p>One story at a time. Swipe to move on. No sidebar, no recommended rabbit holes , just the news, front and centre.</p>
-      </div>
     </div>
-    <div class="feature-card">
-      <div class="feature-img-wrap">
-        <div class="feature-phone">
-          <img src="screenshots/feed-tech.png" alt="Prediction voting" />
-        </div>
-      </div>
-      <div class="feature-text">
-        <h3>Vote on predictions</h3>
-        <p>Every story comes with a prediction. Vote on what happens next and see live results from the HiveMind community.</p>
-      </div>
-    </div>
-    <div class="feature-card">
-      <div class="feature-img-wrap">
-        <div class="feature-phone">
-          <img src="screenshots/search.png" alt="Search and explore" />
-        </div>
-      </div>
-      <div class="feature-text">
-        <h3>Explore any topic</h3>
-        <p>Search headlines, browse by category, or dive into trending stories. Everything is one tap away.</p>
-      </div>
-    </div>
-  </div>
-</section>
+  </section>
 
-<div class="divider"></div>
-
-<!-- INFO CARDS -->
-<section class="info" style="padding-top: 80px;">
-  <div class="info-grid">
-    <div class="info-card">
-      <span class="info-card-icon">⚡</span>
-      <h3>Curated for you</h3>
-      <p>Pick your interests on signup and HiveMind personalises your feed from day one.</p>
+  <section class="end">
+    <div class="wrap">
+      <h2>Catch up in a few minutes.</h2>
+      <p>Free on iPhone.</p>
+      <a class="appstore" href="https://apps.apple.com/app/id6784940498">
+        <svg viewBox="0 0 16 20" fill="currentColor" aria-hidden="true"><path d="M13.2 10.06c-.02-2.41 1.97-3.57 2.06-3.62-1.12-1.64-2.87-1.87-3.5-1.89-1.48-.15-2.91.88-3.66.88-.76 0-1.93-.86-3.18-.84-1.63.03-3.14.95-3.98 2.41-1.71 2.95-.44 7.31 1.22 9.7.81 1.17 1.78 2.48 3.04 2.43 1.22-.05 1.68-.79 3.16-.79 1.47 0 1.89.79 3.18.76 1.32-.02 2.15-1.19 2.95-2.37.93-1.36 1.31-2.68 1.33-2.75-.03-.01-2.55-.98-2.62-3.92zM10.78 2.98c.67-.82 1.13-1.95 1-3.08-.97.04-2.14.65-2.84 1.46-.62.72-1.17 1.88-1.02 2.98 1.08.08 2.19-.55 2.86-1.36z"/></svg>
+        Download on the App Store
+      </a>
     </div>
-    <div class="info-card">
-      <span class="info-card-icon">💬</span>
-      <h3>Join the conversation</h3>
-      <p>Comment on any story, see what others think, and engage with the community directly in the feed.</p>
-    </div>
-    <div class="info-card">
-      <span class="info-card-icon">✦</span>
-      <h3>Go Premium</h3>
-      <p>Unlimited cards, zero ads. Upgrade anytime, cancel anytime , no friction.</p>
-    </div>
-  </div>
-</section>
+  </section>
+</main>
 
 <footer>
-  <p>
-    © 2026 HiveMind. All rights reserved.
-    <span class="sep">·</span>
-    <a href="privacy.html">Privacy Policy</a>
-    <span class="sep">·</span>
-    <a href="terms.html">Terms of Use</a>
-    <span class="sep">·</span>
-    <a href="mailto:jimmylijy12@gmail.com">Contact</a>
-  </p>
+  <div class="wrap">
+    <span>© 2026 HiveMind</span>
+    <nav aria-label="Legal">
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="mailto:jimmylijy12@gmail.com">Contact</a>
+    </nav>
+  </div>
 </footer>
 
+<script>
+// Live stories from HiveMind's public read API (the same public key the app ships with).
+// If the request fails, the section stays hidden: no news is hard-coded into the page.
+(() => {
+  const BASE = "https://eracccovnhfqjtglfpgi.supabase.co";
+  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVyYWNjY292bmhmcWp0Z2xmcGdpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwNDIxMDYsImV4cCI6MjA5NzYxODEwNn0.wund36OVsjRuceWYlAg2Trp8OeR9vvLrParuGF_fpe0";
+  const H = { apikey: KEY, Authorization: "Bearer " + KEY };
+  const $ = (id) => document.getElementById(id);
+  const CATS = { politics: "Politics", tech: "Tech", ai: "AI", space: "Space", crypto: "Crypto", finance: "Finance", war: "War", sports: "Sports", health: "Health", science: "Science", climate: "Climate", entertainment: "Entertainment" };
+  const host = (s) => (s || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+  const when = (iso) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + "Z");
+  const ago = (iso) => {
+    const h = Math.max(0, Math.round((Date.now() - when(iso)) / 36e5));
+    if (h < 1) return "in the last hour";
+    if (h < 24) return h + (h === 1 ? " hour ago" : " hours ago");
+    const d = Math.round(h / 24);
+    return d + (d === 1 ? " day ago" : " days ago");
+  };
+  const firstSentences = (text, max) => {
+    const parts = (text || "").match(/[^.!?]+[.!?]+(\s|$)/g) || [text || ""];
+    let out = "";
+    for (const p of parts) { if ((out + p).length > max && out) break; out += p; }
+    return out.trim();
+  };
+
+  function card(c, summaryLen) {
+    const a = document.createElement("a");
+    a.className = "story";
+    a.href = /^https?:\/\//.test(c.source_url || "") ? c.source_url : "https://apps.apple.com/app/id6784940498";
+    a.rel = "noopener";
+    if (c.image_url && /^https:\/\//.test(c.image_url)) {
+      const img = document.createElement("div");
+      img.className = "img";
+      img.style.backgroundImage = 'url("' + c.image_url.replace(/["\\]/g, "") + '")';
+      a.append(img);
+    }
+    const body = document.createElement("div"); body.className = "body";
+    const cat = document.createElement("div"); cat.className = "cat";
+    cat.textContent = (CATS[c.category] || c.category) + "  ";
+    const src = document.createElement("span"); src.className = "src"; src.textContent = host(c.source_name || c.source_url);
+    cat.append(src);
+    const h = document.createElement("h3"); h.textContent = c.headline;
+    body.append(cat, h);
+    if (summaryLen) { const p = document.createElement("p"); p.textContent = firstSentences(c.body, summaryLen); body.append(p); }
+    a.append(body);
+    return a;
+  }
+
+  fetch(BASE + "/rest/v1/news_cards?select=headline,body,category,source_name,source_url,image_url,published_at&order=published_at.desc&limit=60", { headers: H })
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((rows) => {
+      // Newest story from each topic, so the front page isn't all one subject.
+      const seen = new Set(), picks = [];
+      for (const c of rows) {
+        if (!c.headline || !c.published_at || seen.has(c.category)) continue;
+        seen.add(c.category); picks.push(c);
+        if (picks.length === 7) break;
+      }
+      if (picks.length < 4) return;
+      const leadIdx = Math.max(0, picks.findIndex((c) => c.image_url));
+      const lead = picks.splice(leadIdx, 1)[0];
+      $("lead").replaceWith(Object.assign(card(lead, 320), { className: "story lead" }));
+      picks.slice(0, 3).forEach((c) => $("side").append(card(c, 0)));
+      picks.slice(3, 6).forEach((c) => $("more").append(card(c, 150)));
+      $("updated").textContent = "Latest story " + ago(rows[0].published_at);
+      $("today").hidden = false;
+    })
+    .catch(() => {});
+})();
+</script>
 </body>
 </html>
