@@ -1,13 +1,14 @@
-import React, { memo, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Share, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent, Pressable } from 'react-native';
+import React, { memo, useContext, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Share, useWindowDimensions, Pressable, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
-import { maybeAskForNotifications } from '../../services/notifications';
-import { Bookmark, Share2, ArrowRight, BookOpen, Cpu, Building2, Lightbulb, UserRound, ExternalLink, Headphones, Pause } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Bookmark, Share2, ArrowRight, BookOpen, Cpu, Building2, Lightbulb, UserRound, ExternalLink, Headphones, Pause } from 'lucide-react-native';
+import { maybeAskForNotifications } from '../../services/notifications';
 import { ideaAudio, useIdeaAudio } from '../../services/ideaAudio';
 import { Idea, IdeaImage, IdeaKind } from '../../types';
 import { IDEA_KIND_LABEL, isIdeaSaved, saveIdea, unsaveIdea, markIdeaSeen } from '../../services/ideas';
@@ -24,6 +25,9 @@ export const KIND_ICON: Record<IdeaKind, typeof BookOpen> = {
   people: UserRound,
 };
 
+export const coverOf = (idea: Idea): IdeaImage | undefined =>
+  idea.cards[0]?.cover ?? idea.cards.find((c) => c.image)?.image;
+
 /** Credit line the picture's licence requires; tapping opens the file's page. */
 function Credit({ image, color }: { image: IdeaImage; color: string }) {
   return (
@@ -33,13 +37,10 @@ function Credit({ image, color }: { image: IdeaImage; color: string }) {
   );
 }
 
-function fmt(sec: number) {
-  const m = Math.floor(sec / 60);
-  return `${m}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-}
+const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 /** Play / pause the Idea's narration (hidden when it has none). */
-function ListenButton({ slug, onDark }: { slug: string; onDark: boolean }) {
+export function ListenButton({ slug, onDark }: { slug: string; onDark: boolean }) {
   const a = useIdeaAudio(slug);
   if (!a.available) return null;
   const playing = a.status === 'playing' || a.status === 'loading';
@@ -59,36 +60,72 @@ function ListenButton({ slug, onDark }: { slug: string; onDark: boolean }) {
   );
 }
 
-interface Props {
-  idea: Idea;
-  /** Top padding for UI drawn over the card (the feed's category tabs). */
-  topInset?: number;
-  /** Page to open on (0 = cover); used by hivemind://idea?id=…&page=N. */
-  initialPage?: number;
-  /** Dark strip behind the feed's white category tabs. Off in the full-screen reader. */
-  band?: boolean;
-}
+// ─── Feed card: a full-screen cover; tapping opens the article ─────────────────
 
-/**
- * An Idea in the vertical feed: a cover, its five cards and a closing page, swiped
- * sideways. Swiping up or down moves to the next story as usual.
- */
-function IdeaCard({ idea, topInset = 0, initialPage = 0, band = true }: Props) {
-  const { isDark, colors } = useTheme();
+/** An Idea in the vertical feed: photo cover, title and lead. Tap to read the whole thing. */
+function IdeaCard({ idea, topInset = 0 }: { idea: Idea; topInset?: number }) {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const barSpace = useContext(CardBottomSpace);
+  const { colors } = useTheme();
+  const cover = coverOf(idea);
+  const Icon = KIND_ICON[idea.kind] ?? Lightbulb;
+  const open = () => { Haptics.selectionAsync(); router.push({ pathname: '/idea', params: { id: idea.id } }); };
+  // Narration started from the feed stops when the card scrolls away.
+  useEffect(() => () => { ideaAudio.stopIf(idea.slug); }, [idea.slug]);
+
+  return (
+    <Pressable onPress={open} style={[styles.card, { backgroundColor: '#1C1917' }]} accessibilityRole="button" accessibilityLabel={`Idea: ${idea.title}. Tap to read.`}>
+      {cover && <Image source={{ uri: cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} recyclingKey={cover.url} />}
+      <LinearGradient
+        colors={['rgba(0,0,0,0.6)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.94)']}
+        locations={[0, 0.2, 0.42, 0.82]}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={[styles.coverBody, { paddingTop: insets.top + topInset, paddingBottom: insets.bottom + barSpace + space.lg }]}>
+        <View style={{ flex: 1 }} />
+        <View style={styles.kindRow}>
+          <Icon size={15} color={BRAND.honey} strokeWidth={2.2} />
+          <Text style={[type.overline, { color: BRAND.honey }]}>Idea · {IDEA_KIND_LABEL[idea.kind]} · {idea.read_minutes} min</Text>
+        </View>
+        <Text maxFontSizeMultiplier={1.2} style={[styles.coverTitle, { color: '#FFFFFF' }]}>{idea.title}</Text>
+        <Text maxFontSizeMultiplier={1.25} style={[styles.coverLead, { color: 'rgba(255,255,255,0.82)' }]} numberOfLines={3}>{idea.cards[0]?.body}</Text>
+        <View style={styles.coverFoot}>
+          <ListenButton slug={idea.slug} onDark />
+          <View style={{ flex: 1 }} />
+          <View style={[styles.readPill, { backgroundColor: BRAND.honey }]}>
+            <Text style={[type.label, { color: BRAND.onHoney }]}>Read</Text>
+            <ArrowRight size={16} color={BRAND.onHoney} strokeWidth={2.4} />
+          </View>
+        </View>
+        {cover && <View style={{ marginTop: space.sm }}><Credit image={cover} color="rgba(255,255,255,0.45)" /></View>}
+      </View>
+      {!cover && <View style={[styles.noPhotoRule, { backgroundColor: colors.brand }]} />}
+    </Pressable>
+  );
+}
+
+export default memo(IdeaCard);
+
+// ─── Article: the full Idea, scrolled downwards ───────────────────────────────
+
+/** The full Idea as one scrolling article: photo header, then each section with its
+ * picture, then why it matters, Save/Share and sources. */
+export function IdeaArticle({ idea }: { idea: Idea }) {
+  const { isDark, colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { getToken, userId } = useAuth();
-  const [page, setPage] = useState(initialPage);
   const [saved, setSaved] = useState(false);
-  const scroller = useRef<ScrollView>(null);
-  const pages = idea.cards.length + 2; // cover + cards + end
-
-  const ink = colors.text;
-  const body = isDark ? 'rgba(255,255,255,0.84)' : 'rgba(28,25,23,0.82)';
-  const muted = colors.muted;
+  const [progress, setProgress] = useState(0);
+  const marked = useRef(false);
+  const asked = useRef(false);
+  const cover = coverOf(idea);
   const Icon = KIND_ICON[idea.kind] ?? Lightbulb;
-  const coverImg = idea.cards[0]?.cover;
+  const ink = colors.text;
+  const body = isDark ? 'rgba(255,255,255,0.86)' : 'rgba(28,25,23,0.84)';
+  const muted = colors.muted;
+  const heroH = Math.round(width * 1.12);
 
   useEffect(() => {
     if (!userId) return;
@@ -99,23 +136,18 @@ function IdeaCard({ idea, topInset = 0, initialPage = 0, band = true }: Props) {
       .catch(() => {});
     return () => { live = false; };
   }, [idea.id, userId]);
-
-  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const p = Math.round(e.nativeEvent.contentOffset.x / width);
-    if (p !== page) {
-      setPage(p);
-      Haptics.selectionAsync();
-      // Reading past the cover counts as seen, so the feed moves on to new ideas.
-      if (p >= 1 && userId) markIdeaSeen(userId, idea.id).catch(() => {});
-      // Reaching the end of an Idea is the moment to offer notifications (asked once).
-      if (p === pages - 1) maybeAskForNotifications().catch(() => {});
-    }
-  }, [page, width, userId, idea.id, pages]);
-
-  // Narration stops when this Idea leaves the screen.
   useEffect(() => () => { ideaAudio.stopIf(idea.slug); }, [idea.slug]);
 
-  const goTo = (p: number) => scroller.current?.scrollTo({ x: p * width, animated: true });
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const max = Math.max(1, contentSize.height - layoutMeasurement.height);
+    const p = Math.min(1, Math.max(0, contentOffset.y / max));
+    setProgress(p);
+    // Reading a third counts as seen (the feed then moves on to other Ideas).
+    if (p > 0.33 && !marked.current && userId) { marked.current = true; markIdeaSeen(userId, idea.id).catch(() => {}); }
+    // Finishing an Idea is the moment to offer notifications (asked once, ever).
+    if (p > 0.97 && !asked.current) { asked.current = true; maybeAskForNotifications().catch(() => {}); }
+  };
 
   const toggleSave = async () => {
     if (!userId) return;
@@ -129,114 +161,71 @@ function IdeaCard({ idea, topInset = 0, initialPage = 0, band = true }: Props) {
       setSaved(!next);
     }
   };
-
   const share = () => {
     const first = idea.cards[0];
     Share.share({ message: `${idea.title}\n\n${first ? `${first.body}\n\n` : ''}Read the rest on HiveMind` }).catch(() => {});
   };
 
-  const padTop = insets.top + topInset + space.lg;
-  const padBottom = insets.bottom + barSpace + space.lg;
-
   return (
-    <View style={[styles.card, { backgroundColor: colors.bg }]}>
-      {/* The feed's category tabs are white text made for photos: give them a dark band. */}
-      {band && topInset > 0 && (
-        <View style={[styles.band, { height: insets.top + topInset, backgroundColor: isDark ? '#161616' : '#1C1917' }]} pointerEvents="none" />
-      )}
-      {/* Progress: one segment per page, like stories. */}
-      <View style={[styles.progress, { top: insets.top + topInset + space.xs }]} pointerEvents="none">
-        {Array.from({ length: pages }).map((_, i) => (
-          <View key={i} style={[styles.segment, { backgroundColor: i <= page ? BRAND.honey : (page === 0 && coverImg ? 'rgba(255,255,255,0.35)' : colors.border) }]} />
-        ))}
-      </View>
-
-      <ScrollView
-        ref={scroller}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onScroll}
-        contentOffset={{ x: initialPage * width, y: 0 }}
-        scrollEventThrottle={16}
-        style={StyleSheet.absoluteFill}
-      >
-        {/* Cover: full-bleed picture when there is one, otherwise type on paper. */}
-        {coverImg ? (
-          <Pressable onPress={() => goTo(1)} style={{ width }} accessibilityRole="button" accessibilityLabel={`${idea.title}. Swipe to read.`}>
-            <Image source={{ uri: coverImg.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} recyclingKey={coverImg.url} />
-            <LinearGradient colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.92)']} locations={[0, 0.22, 0.45, 0.85]} style={StyleSheet.absoluteFill} />
-            <View style={[styles.page, { flex: 1, paddingTop: padTop + space.xxl, paddingBottom: padBottom }]}>
-              <View style={{ flex: 1 }} />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView onScroll={onScroll} scrollEventThrottle={32} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
+        {/* Header: photo with the title over it, or type on paper without one. */}
+        {cover ? (
+          <View style={{ height: heroH, backgroundColor: '#1C1917' }}>
+            <Image source={{ uri: cover.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+            <LinearGradient colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.88)']} locations={[0, 0.3, 1]} style={StyleSheet.absoluteFill} />
+            <View style={[styles.heroText, { paddingBottom: space.lg }]}>
               <View style={styles.kindRow}>
-                <Icon size={16} color={BRAND.honey} strokeWidth={2.2} />
-                <Text style={[type.overline, { color: BRAND.honey }]}>Idea · {IDEA_KIND_LABEL[idea.kind]}</Text>
+                <Icon size={15} color={BRAND.honey} strokeWidth={2.2} />
+                <Text style={[type.overline, { color: BRAND.honey }]}>Idea · {IDEA_KIND_LABEL[idea.kind]} · {idea.read_minutes} min</Text>
               </View>
-              <Text maxFontSizeMultiplier={1.2} style={[styles.coverTitle, { color: '#FFFFFF' }]} accessibilityRole="header">{idea.title}</Text>
-              <Text maxFontSizeMultiplier={1.25} style={[styles.coverLead, { color: 'rgba(255,255,255,0.82)', marginTop: space.md }]} numberOfLines={3}>
-                {idea.cards[0]?.body}
-              </Text>
-              <View style={[styles.coverFoot, { marginTop: space.lg }]}>
+              <Text maxFontSizeMultiplier={1.2} style={[styles.articleTitle, { color: '#FFFFFF' }]} accessibilityRole="header">{idea.title}</Text>
+              <View style={styles.heroFoot}>
                 <ListenButton slug={idea.slug} onDark />
-                <View style={{ flex: 1 }} />
-                <View style={[styles.swipeHint, { backgroundColor: BRAND.honey }]}>
-                  <Text style={[type.label, { color: BRAND.onHoney }]}>Swipe to read</Text>
-                  <ArrowRight size={16} color={BRAND.onHoney} strokeWidth={2.4} />
-                </View>
               </View>
-              <View style={{ marginTop: space.sm }}><Credit image={coverImg} color="rgba(255,255,255,0.5)" /></View>
+              <View style={{ marginTop: space.sm }}><Credit image={cover} color="rgba(255,255,255,0.5)" /></View>
             </View>
-          </Pressable>
+          </View>
         ) : (
-        <Pressable onPress={() => goTo(1)} style={[styles.page, { width, paddingTop: padTop + space.xxl, paddingBottom: padBottom }]} accessibilityRole="button" accessibilityLabel={`${idea.title}. Swipe to read.`}>
-          <View style={styles.kindRow}>
-            <View style={[styles.kindIcon, { backgroundColor: isDark ? 'rgba(247,178,59,0.14)' : 'rgba(245,165,36,0.16)' }]}>
-              <Icon size={16} color={colors.brand} strokeWidth={2.2} />
+          <View style={{ paddingTop: insets.top + 64, paddingHorizontal: space.xl }}>
+            <View style={styles.kindRow}>
+              <Icon size={15} color={colors.brand} strokeWidth={2.2} />
+              <Text style={[type.overline, { color: colors.brand }]}>Idea · {IDEA_KIND_LABEL[idea.kind]} · {idea.read_minutes} min</Text>
             </View>
-            <Text style={[type.overline, { color: colors.brand }]}>Idea · {IDEA_KIND_LABEL[idea.kind]}</Text>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.articleTitle, { color: ink }]} accessibilityRole="header">{idea.title}</Text>
+            <View style={styles.heroFoot}><ListenButton slug={idea.slug} onDark={false} /></View>
           </View>
-          <Text maxFontSizeMultiplier={1.2} style={[styles.coverTitle, { color: ink }]} accessibilityRole="header">
-            {idea.title}
-          </Text>
-          <View style={[styles.rule, { backgroundColor: BRAND.honey }]} />
-          <Text maxFontSizeMultiplier={1.25} style={[styles.coverLead, { color: body }]} numberOfLines={5}>
-            {idea.cards[0]?.body}
-          </Text>
-          <View style={{ flex: 1 }} />
-          <View style={styles.coverFoot}>
-            <ListenButton slug={idea.slug} onDark={false} />
-            <View style={{ flex: 1 }} />
-            <View style={[styles.swipeHint, { backgroundColor: BRAND.honey }]}>
-              <Text style={[type.label, { color: BRAND.onHoney }]}>Swipe to read</Text>
-              <ArrowRight size={16} color={BRAND.onHoney} strokeWidth={2.4} />
-            </View>
-          </View>
-        </Pressable>
         )}
 
-        {/* The cards */}
-        {idea.cards.map((c, i) => (
-          <View key={i} style={[styles.page, { width, paddingTop: padTop + (c.image ? space.lg : space.xxl), paddingBottom: padBottom }]}>
-            <Text style={[type.overline, { color: muted, marginBottom: space.md }]}>
-              {i + 1} / {idea.cards.length} · {IDEA_KIND_LABEL[idea.kind]}
-            </Text>
-            {c.image && (
-              <View style={styles.figure}>
-                <Image source={{ uri: c.image.url }} style={[styles.cardImage, { height: Math.round(width * 0.62), backgroundColor: colors.card }]} contentFit="cover" transition={200} recyclingKey={c.image.url} accessibilityIgnoresInvertColors />
-                <Credit image={c.image} color={muted} />
+        {/* Sections */}
+        <View style={styles.article}>
+          {idea.cards.map((c, i) => (
+            <View key={i} style={styles.section}>
+              <View style={styles.sectionHead}>
+                <Text style={[styles.sectionNum, { color: colors.brand }]}>{String(i + 1).padStart(2, '0')}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={[styles.sectionHeading, { color: ink }]} accessibilityRole="header">{c.heading}</Text>
               </View>
-            )}
-            <Text maxFontSizeMultiplier={1.2} style={[styles.cardHeading, c.image && styles.cardHeadingSm, { color: ink }]} accessibilityRole="header">{c.heading}</Text>
-            <Text maxFontSizeMultiplier={1.3} style={[styles.cardBody, c.image && styles.cardBodySm, { color: body }]}>{c.body}</Text>
-            <View style={{ flex: 1 }} />
-            <Text style={[type.caption, { color: muted }]} numberOfLines={1}>{idea.title}</Text>
-          </View>
-        ))}
+              <Text maxFontSizeMultiplier={1.35} style={[styles.sectionBody, { color: body }]}>{c.body}</Text>
+              {c.image && (
+                <View style={styles.figure}>
+                  <Image
+                    source={{ uri: c.image.url }}
+                    style={[styles.figureImage, { height: Math.round((width - space.xl * 2) * 0.66), backgroundColor: colors.card }]}
+                    contentFit="cover"
+                    transition={200}
+                    accessibilityIgnoresInvertColors
+                  />
+                  <Credit image={c.image} color={muted} />
+                </View>
+              )}
+            </View>
+          ))}
 
-        {/* End: why it matters, sources, save */}
-        <ScrollView style={{ width }} contentContainerStyle={[styles.page, { width, paddingTop: padTop + space.xxl, paddingBottom: padBottom }]} showsVerticalScrollIndicator={false}>
-          <Text style={[type.overline, { color: colors.brand, marginBottom: space.md }]}>Why it matters today</Text>
-          <Text maxFontSizeMultiplier={1.3} style={[styles.whyText, { color: ink }]}>{idea.why_today}</Text>
+          {/* Why it matters */}
+          <View style={[styles.why, { backgroundColor: isDark ? 'rgba(247,178,59,0.10)' : 'rgba(245,165,36,0.12)', borderLeftColor: BRAND.honey }]}>
+            <Text style={[type.overline, { color: colors.brand, marginBottom: space.xs }]}>Why it matters today</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[styles.whyText, { color: ink }]}>{idea.why_today}</Text>
+          </View>
 
           <View style={styles.actions}>
             <PressableScale onPress={toggleSave} style={[styles.actionBtn, { backgroundColor: saved ? BRAND.honey : colors.card, borderColor: saved ? BRAND.honey : colors.border }]} accessibilityRole="button" accessibilityLabel={saved ? 'Saved' : 'Save idea'}>
@@ -257,39 +246,46 @@ function IdeaCard({ idea, topInset = 0, initialPage = 0, band = true }: Props) {
             </Pressable>
           ))}
           <Text style={[type.caption, { color: muted, marginTop: space.md }]}>
-            Written by AI from the sources above and fact-checked against them.
+            Written by AI from the sources above and fact-checked against them. Pictures from Wikimedia Commons, credited under each one.
           </Text>
-        </ScrollView>
+        </View>
       </ScrollView>
+
+      {/* Reading progress */}
+      <View style={[styles.progressTrack, { top: insets.top, backgroundColor: cover && progress < 0.02 ? 'rgba(255,255,255,0.2)' : colors.border }]} pointerEvents="none">
+        <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: BRAND.honey }]} />
+      </View>
     </View>
   );
 }
 
-export default memo(IdeaCard);
-
 const styles = StyleSheet.create({
   card: { flex: 1, overflow: 'hidden' },
-  band: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
-  progress: { position: 'absolute', left: space.lg, right: space.lg, flexDirection: 'row', gap: 4, zIndex: 2 },
-  segment: { flex: 1, height: 3, borderRadius: 2 },
-  page: { paddingHorizontal: space.xl, flexGrow: 1 },
-  kindRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: space.lg },
-  kindIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  coverTitle: { fontFamily: fonts.serifBold, fontSize: 36, lineHeight: 42, letterSpacing: -0.7 },
-  rule: { width: 44, height: 3, borderRadius: 2, marginVertical: space.xl },
-  coverLead: { fontSize: 17, lineHeight: 26 },
-  coverFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  swipeHint: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.pill },
-  cardHeading: { fontFamily: fonts.serifBold, fontSize: 30, lineHeight: 36, letterSpacing: -0.5, marginBottom: space.lg },
-  cardBody: { fontSize: 19, lineHeight: 30 },
-  whyText: { fontFamily: fonts.serifMedium, fontSize: 24, lineHeight: 32, letterSpacing: -0.2 },
-  actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xxl },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.lg, paddingVertical: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
-  source: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
+  coverBody: { flex: 1, paddingHorizontal: space.xl },
+  kindRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginBottom: space.sm },
+  coverTitle: { fontFamily: fonts.serifBold, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
+  coverLead: { fontSize: 16, lineHeight: 24, marginTop: space.md },
+  coverFoot: { flexDirection: 'row', alignItems: 'center', marginTop: space.lg },
+  readPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.lg, paddingVertical: 10, borderRadius: radius.pill },
+  noPhotoRule: { position: 'absolute', top: '38%', left: space.xl, width: 44, height: 3, borderRadius: 2 },
   credit: { fontSize: 10.5, lineHeight: 14 },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.pill },
-  figure: { gap: 6, marginBottom: space.lg },
-  cardImage: { width: '100%', borderRadius: radius.lg },
-  cardHeadingSm: { fontSize: 26, lineHeight: 31, marginBottom: space.sm },
-  cardBodySm: { fontSize: 17, lineHeight: 26 },
+  heroText: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: space.xl },
+  heroFoot: { flexDirection: 'row', alignItems: 'center', marginTop: space.md },
+  articleTitle: { fontFamily: fonts.serifBold, fontSize: 32, lineHeight: 38, letterSpacing: -0.6 },
+  article: { paddingHorizontal: space.xl, paddingTop: space.xl },
+  section: { marginBottom: space.xl },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, marginBottom: space.sm },
+  sectionNum: { fontFamily: fonts.serifSemiBold, fontSize: 15, letterSpacing: 0.5 },
+  sectionHeading: { flex: 1, fontFamily: fonts.serifBold, fontSize: 24, lineHeight: 29, letterSpacing: -0.3 },
+  sectionBody: { fontSize: 17.5, lineHeight: 28 },
+  figure: { gap: 6, marginTop: space.lg },
+  figureImage: { width: '100%', borderRadius: radius.lg },
+  why: { borderLeftWidth: 3, borderRadius: radius.md, padding: space.lg, marginTop: space.sm },
+  whyText: { fontFamily: fonts.serifMedium, fontSize: 20, lineHeight: 28, letterSpacing: -0.2 },
+  actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xl },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.lg, paddingVertical: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  source: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
+  progressTrack: { position: 'absolute', left: 0, right: 0, height: 3 },
+  progressFill: { height: 3 },
 });

@@ -301,6 +301,8 @@ def main():
         new = [r for r in supabase.table("ideas").select("slug, title, cards, sources, why_today")
                .in_("slug", list(checked)).eq("status", "published").execute().data]
         ideas_media.run(new)
+        import score_ideas
+        score_ideas.run()
 
 
 if __name__ == "__main__":

@@ -26,9 +26,9 @@ export default function IdeasScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     const token = await getToken({ template: 'supabase' }).catch(() => null);
-    setIdeas(await getAllIdeas(token));
+    setIdeas(await getAllIdeas(token, fresh));
   }, [getToken]);
 
   useEffect(() => { load(); }, [load]);
@@ -120,7 +120,7 @@ export default function IdeasScreen() {
           </Text>
         }
         contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + space.xl }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(true); setRefreshing(false); }} />}
       />
     </Animated.View>
   );

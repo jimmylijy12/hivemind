@@ -13,15 +13,16 @@ export const IDEA_KIND_LABEL: Record<IdeaKind, string> = {
 
 export const IDEA_KINDS: IdeaKind[] = ['history', 'how', 'company', 'idea', 'people'];
 
-const COLUMNS = 'id, slug, title, kind, topic, read_minutes, cards, why_today, sources, keywords, published_at';
+// '*' so the optional score column is picked up once it exists.
+const COLUMNS = '*';
 
 // The whole library is small (tens to a few hundred rows), so it is loaded once per session
 // and filtered on the device. Published ideas are public: no token needed.
 let cache: { at: number; ideas: Idea[] } | null = null;
 const CACHE_MS = 10 * 60 * 1000;
 
-export async function getAllIdeas(token: string | null = null): Promise<Idea[]> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.ideas;
+export async function getAllIdeas(token: string | null = null, fresh = false): Promise<Idea[]> {
+  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.ideas;
   const { data, error } = await db(token)
     .from('ideas')
     .select(COLUMNS)
@@ -33,7 +34,9 @@ export async function getAllIdeas(token: string | null = null): Promise<Idea[]> 
     if (cache) return cache.ideas;
     return [];
   }
-  cache = { at: Date.now(), ideas: (data ?? []) as Idea[] };
+  // Best known and most interesting first (score from the pipeline), newest breaks ties.
+  const ideas = ((data ?? []) as Idea[]).slice().sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  cache = { at: Date.now(), ideas };
   return cache.ideas;
 }
 

@@ -178,20 +178,20 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
-          name="curate"
-          options={{
-            title: 'Topics',
-            tabBarIcon: ({ color, size, focused }) => (
-              <SlidersHorizontal color={color} size={size} strokeWidth={focused ? 2.2 : 1.6} />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="search"
           options={{
             title: 'Search',
             tabBarIcon: ({ color, size, focused }) => (
               <Search color={color} size={size} strokeWidth={focused ? 2.2 : 1.6} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="curate"
+          options={{
+            title: 'Topics',
+            tabBarIcon: ({ color, size, focused }) => (
+              <SlidersHorizontal color={color} size={size} strokeWidth={focused ? 2.2 : 1.6} />
             ),
           }}
         />

@@ -104,6 +104,8 @@ export interface Idea {
   sources: { title: string; url: string }[];
   keywords: string[];
   published_at: string | null;
+  /** 0-100: how well known and interesting (pipeline). Null until scored. */
+  score?: number | null;
 }
 
 export type FeedCard =
