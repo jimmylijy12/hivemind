@@ -10,7 +10,7 @@ import StoryStack from '../../components/onboarding/StoryStack';
 
 /**
  * First screen for anyone signed out. It shows the product (today's real stories and
- * what the hive voted) instead of a feature list, then one clear call to action.
+ * Ideas) instead of a feature list, then one clear call to action.
  */
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -28,17 +28,17 @@ export default function WelcomeScreen() {
 
       <Animated.View entering={FadeInDown.delay(150).duration(450)} style={styles.copy}>
         <Text style={[type.display, styles.title, { color: colors.text }]} accessibilityRole="header">
-          AI, markets and crypto in 60 seconds.
+          Tech news in 60 seconds. Ideas that stick.
         </Text>
         <Text style={[type.bodySm, { color: colors.muted }]}>
-          Quick stories, one question each. See what everyone thinks happens next.
+          Today's AI and tech stories, plus short reads on tech history, how things work and the companies behind them.
         </Text>
       </Animated.View>
 
       <Animated.View entering={FadeIn.delay(350).duration(400)}>
         <PressableScale
           haptic
-          onPress={() => router.push('/(auth)/topics')}
+          onPress={() => router.push('/(auth)/story')}
           style={[styles.cta, { backgroundColor: BRAND.honey }]}
           accessibilityRole="button"
         >

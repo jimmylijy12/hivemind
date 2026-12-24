@@ -21,6 +21,10 @@ import { FeedCard, Profile, Category } from '../../types';
 import { useTheme } from '../../theme';
 import CombinedCard from '../../components/cards/CombinedCard';
 import NewsCard from '../../components/cards/NewsCard';
+import IdeaCard from '../../components/cards/IdeaCard';
+import { pickFeedIdeas } from '../../services/ideas';
+
+const IDEA_EVERY = 3; // one Idea after every 3 stories on For You
 import SponsoredCard from '../../components/cards/SponsoredCard';
 import NoticeCard from '../../components/cards/NoticeCard';
 import { catLabel } from '../../lib/format';
@@ -117,6 +121,8 @@ export default function FeedScreen() {
 
   const categoriesRef = useRef<Category[]>([]);
   const activeTabRef = useRef<'all' | Category>('all');
+  // Ideas already placed in this session's feed, so each appears once per session.
+  const feedIdeaIds = useRef<Set<string>>(new Set());
   const seenIds = useRef<Set<string>>(new Set());
   const fetchingMore = useRef(false);
   const cardCache = useRef<Map<string, FeedCard[]>>(new Map());
@@ -189,7 +195,7 @@ export default function FeedScreen() {
       const token = await getToken({ template: 'supabase' });
       const tab = activeTabRef.current;
       const cats = tab === 'all'
-        ? (categoriesRef.current.length ? categoriesRef.current : ['ai', 'tech', 'finance', 'crypto'] as Category[])
+        ? (categoriesRef.current.length ? categoriesRef.current : ['ai', 'tech'] as Category[])
         : [tab];
       const seen = Array.from(seenIds.current);
 
@@ -219,6 +225,23 @@ export default function FeedScreen() {
       // Fetch likes/comments/bookmarks/votes for the whole batch in 4 queries before
       // the cards render, instead of ~6 requests per card.
       await prefetchEngagement(token, uid, batch);
+      if (activeTabRef.current !== tab) return;
+      // For You mixes in an Idea after every 3 stories (unseen ideas first).
+      if (tab === 'all') {
+        const slots = Math.floor(batch.length / IDEA_EVERY) || (batch.length === 0 ? 3 : 1);
+        const ideas = await pickFeedIdeas(token, uid, slots, feedIdeaIds.current);
+        ideas.forEach((i) => feedIdeaIds.current.add(i.id));
+        if (ideas.length) {
+          const mixed: FeedCard[] = [];
+          let k = 0;
+          batch.forEach((c, i) => {
+            mixed.push(c);
+            if ((i + 1) % IDEA_EVERY === 0 && k < ideas.length) mixed.push({ type: 'idea', data: ideas[k++] });
+          });
+          while (k < ideas.length) mixed.push({ type: 'idea', data: ideas[k++] });
+          batch = mixed;
+        }
+      }
       if (activeTabRef.current !== tab) return;
       if (looped && batch.length > 0) {
         // Tell people they're now seeing stories they've read before.
@@ -267,7 +290,7 @@ export default function FeedScreen() {
         seenIds.current = new Set([...asyncSeenSet, ...dbSeenIds]);
         const cats = await getInterests(token, userId);
         if (cancelled) return;
-        const resolved = cats.length ? cats : ['ai', 'tech', 'finance', 'crypto'] as Category[];
+        const resolved = cats.length ? cats : ['ai', 'tech'] as Category[];
         categoriesRef.current = resolved;
         setCategories(resolved);
 
@@ -323,7 +346,7 @@ export default function FeedScreen() {
               paywallLockedRef.current = false;
             }
           }
-          const resolved = (cats.length ? cats : ['ai', 'tech', 'finance', 'crypto']) as Category[];
+          const resolved = (cats.length ? cats : ['ai', 'tech']) as Category[];
           const currentCats = categoriesRef.current;
           const categoriesChanged =
             resolved.length !== currentCats.length ||
@@ -397,10 +420,10 @@ export default function FeedScreen() {
   const handleCardSeen = useCallback(async () => {
     if (!profile || premiumRef.current || !userId) return;
     const currentCard = displayCardsRef.current[currentCardIndexRef.current];
-    if (!currentCard || currentCard.type === 'sponsored' || currentCard.type === 'notice') return;
+    if (!currentCard || currentCard.type === 'sponsored' || currentCard.type === 'notice' || currentCard.type === 'idea') return;
     // Only new cards count — re-viewing an already-counted card (here or in any other
     // feed screen, today) is free.
-    const cardId = currentCard.type === 'combined' ? currentCard.data.news.id : currentCard.data.id;
+    const cardId = currentCard.type === 'combined' ? currentCard.data.news.id : (currentCard.data as { id: string }).id;
     if (isCountedSync(userId, cardId)) return;
     await markCounted(userId, cardId);
     try {
@@ -453,6 +476,7 @@ export default function FeedScreen() {
       )}
       {item.type === 'sponsored' && <SponsoredCard card={item.data} />}
       {item.type === 'notice' && <NoticeCard {...item.data} />}
+      {item.type === 'idea' && <IdeaCard idea={item.data} topInset={56} />}
     </View>
     </CardBottomSpace.Provider>
   ), [feedHeight, openComments]);
@@ -461,6 +485,7 @@ export default function FeedScreen() {
     if (item.type === 'combined') return `combined-${item.data.news.id}`;
     if (item.type === 'news') return `news-${item.data.id}`;
     if (item.type === 'notice') return item.data.id;
+    if (item.type === 'idea') return `idea-${item.data.id}`;
     return `sponsored-${item.data.id}-${index}`;
   }, []);
 

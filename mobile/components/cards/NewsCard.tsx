@@ -1,5 +1,8 @@
 import React, { memo, useContext, useState } from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet, Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Lightbulb, ChevronRight } from 'lucide-react-native';
+import { useRelatedIdea } from '../../services/ideas';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@clerk/clerk-expo';
 import { NewsCard as NewsCardType } from '../../types';
@@ -22,6 +25,8 @@ function NewsCard({ card, onOpenComments }: Props) {
   const { getToken, userId } = useAuth();
   const eng = useCardEngagement(card.id, userId, getToken);
   const [expanded, setExpanded] = useState(false);
+  const related = useRelatedIdea(card.headline, card.body);
+  const router = useRouter();
 
   const primaryText = isDark ? '#FFFFFF' : '#111111';
   const secondaryText = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)';
@@ -58,6 +63,20 @@ function NewsCard({ card, onOpenComments }: Props) {
           expanded={expanded}
           onToggle={() => setExpanded((v) => !v)}
         />
+        {related && !expanded && (
+          <Pressable
+            onPress={() => router.push({ pathname: '/idea', params: { id: related.id } })}
+            style={[styles.related, { backgroundColor: isDark ? 'rgba(247,178,59,0.10)' : 'rgba(245,165,36,0.12)' }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Related idea: ${related.title}`}
+          >
+            <Lightbulb size={15} color={colors.brand} strokeWidth={2.2} />
+            <Text style={[styles.relatedText, { color: primaryText }]} numberOfLines={1}>
+              <Text style={{ color: colors.brand, fontWeight: '700' }}>Related idea · </Text>{related.title}
+            </Text>
+            <ChevronRight size={15} color={secondaryText} />
+          </Pressable>
+        )}
         <View style={{ height: space.md }} />
         <ActionRow
           news={card}
@@ -79,4 +98,6 @@ export default memo(NewsCard);
 
 const styles = StyleSheet.create({
   headline: { marginBottom: space.sm },
+  related: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: space.sm, paddingHorizontal: space.sm, paddingVertical: 9, borderRadius: 12 },
+  relatedText: { flex: 1, fontSize: 13.5, lineHeight: 18 },
 });

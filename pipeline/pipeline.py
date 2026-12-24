@@ -56,15 +56,10 @@ MIN_IMAGE_SIZE = (300, 200)  # smaller og:images are usually logos/placeholders
 # Engadget, TechCrunch/Ars AI sub-feeds, Universe Today, Bitcoin Magazine, Yahoo Sports).
 # The full list from 2026-12-07 is in pipeline.backup-2026-12-18.py.
 # Refocused 2026-12-21 (60 -> 25 feeds): AI/tech, markets and crypto, plus 4 world-headline
-# feeds. Added CNBC Technology and DL News. The 60-feed list is in pipeline.backup-2026-12-21.py.
+# feeds. The 60-feed list is in pipeline.backup-2026-12-21.py.
+# Refocused 2026-12-24 (25 -> 14 feeds): tech and AI only, 3 new tech/AI feeds. The 25-feed
+# list is in pipeline.backup-2026-12-24.py.
 SOURCES = {
-    # Small world-headlines section so big stories still show up.
-    "politics": [
-        "https://feeds.bbci.co.uk/news/rss.xml",
-        "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
-        "https://feeds.npr.org/1001/rss.xml",
-        "https://www.axios.com/feeds/feed.rss",
-    ],
     "tech": [
         "https://techcrunch.com/feed/",
         "https://www.theverge.com/rss/index.xml",
@@ -72,27 +67,16 @@ SOURCES = {
         "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=10416",
         "https://www.wired.com/feed/rss",
         "https://www.theregister.com/headlines.atom",
-        "https://www.cnbc.com/id/19854910/device/rss/rss.html",          # NEW: CNBC Technology
+        "https://www.cnbc.com/id/19854910/device/rss/rss.html",          # CNBC Technology
+        "https://spectrum.ieee.org/feeds/feed.rss",                      # NEW: IEEE Spectrum
+        "https://www.tomshardware.com/feeds/all",                        # NEW: chips and hardware
     ],
     "ai": [
         "https://www.technologyreview.com/feed/",
         "https://www.marktechpost.com/feed/",
         "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
         "https://the-decoder.com/feed/",
-    ],
-    "crypto": [
-        "https://www.coindesk.com/arc/outboundfeeds/rss/",
-        "https://cointelegraph.com/rss",
-        "https://decrypt.co/feed",
-        "https://www.theblock.co/rss.xml",
-        "https://www.dlnews.com/arc/outboundfeeds/rss/",                 # NEW: DL News (regulation, stablecoins, TradFi x crypto)
-    ],
-    "finance": [
-        "https://feeds.marketwatch.com/marketwatch/topstories/",
-        "https://www.investing.com/rss/news.rss",
-        "https://feeds.bbci.co.uk/news/business/rss.xml",
-        "https://www.cnbc.com/id/100003114/device/rss/rss.html",
-        "https://feeds.bloomberg.com/markets/news.rss",
+        "https://huggingface.co/blog/feed.xml",                          # NEW: Hugging Face blog
     ],
 }
 
@@ -105,10 +89,11 @@ NON_NEWS = re.compile(
     r"|^papers:|\bcartoon$", re.I)
 NON_NEWS_URL = re.compile(r"/(sponsored|partner-content|podcasts?|betting|deals|coupons)/", re.I)
 
-# Focus since 2026-12-21: AI/tech, markets, crypto. "politics" is shown as "World" in the app.
-CATEGORIES = ["politics", "tech", "ai", "crypto", "finance"]
+# Focus since 2026-12-24: tech and AI news only (the app pairs news with "Ideas", see ideas.py).
+CATEGORIES = ["tech", "ai"]
 VALID_CATEGORIES = set(CATEGORIES)
-PREDICTION_CATEGORIES = set(CATEGORIES)
+# Polls were removed from the app on 2026-12-24, so no questions are generated.
+PREDICTION_CATEGORIES = set()
 PREDICTION_TYPES = ["versus", "prediction", "opinion"]
 
 
@@ -505,7 +490,7 @@ def run_claude_jobs(jobs, label):
     return out
 
 
-SUMMARY_SYSTEM = f"""You write concise news cards for HiveMind, a serious news app.
+SUMMARY_SYSTEM = f"""You write concise news cards for HiveMind, a tech news app.
 
 You receive an article's title, URL, RSS summary, a suggested category, and (when available) extracted article text.
 
@@ -513,7 +498,7 @@ Rules:
 - Use ONLY facts stated in the provided material. Never add facts, numbers, names, or quotes that are not there.
 - headline: under 15 words, neutral tone, no clickbait.
 - body: 3-4 sentences, factual, no opinion.
-- category: the best fit from: {", ".join(CATEGORIES)}. "ai" covers AI models, labs, chips built for AI and AI policy; "tech" covers other technology, Big Tech, gadgets, startups and space companies; "finance" covers markets, stocks, earnings, the economy, central banks and company deals; "crypto" covers cryptocurrencies, stablecoins, exchanges and crypto regulation; "politics" covers all other world news (government, elections, diplomacy, conflict, health, science, climate).
+- category: the best fit from: {", ".join(CATEGORIES)}. "ai" covers AI models, labs, AI products, chips built for AI and AI policy; "tech" covers all other technology: Big Tech, software, gadgets, chips, security, startups, science and space technology.
 
 Set skip to true (and leave the other text fields empty) if any of these apply:
 - lifestyle, food, celebrity gossip, or human-interest content (including film/TV trailers, reviews and anniversary retrospectives). Entertainment industry news (releases, box office, awards, deals, earnings) is fine.
@@ -521,6 +506,7 @@ Set skip to true (and leave the other text fields empty) if any of these apply:
 - previews, explainers, "how X can win"-style analysis, and opinion columns, rather than reports of something that happened
 - newsletter roundups or digests that bundle several unrelated stories
 - not genuinely newsworthy at a national or international level
+- not about technology or AI (e.g. general politics, markets, crypto prices, sport), unless technology is the core of the story
 - there is not enough information to write an accurate card: if the article text is missing or is only site navigation, and the RSS summary is a single sentence, skip rather than padding a card out of the headline
 When skipping, give a few words in skip_reason.
 

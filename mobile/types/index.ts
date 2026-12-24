@@ -76,8 +76,27 @@ export interface UserInterest {
   weight: number;
 }
 
+export type IdeaKind = 'history' | 'how' | 'company' | 'idea' | 'people';
+
+/** A short original piece (5 cards) on tech history, how things work, a company story,
+ * a big idea or a person. Written by the pipeline (ideas.py) from cited sources. */
+export interface Idea {
+  id: string;
+  slug: string;
+  title: string;
+  kind: IdeaKind;
+  topic: 'ai' | 'tech';
+  read_minutes: number;
+  cards: { heading: string; body: string }[];
+  why_today: string | null;
+  sources: { title: string; url: string }[];
+  keywords: string[];
+  published_at: string | null;
+}
+
 export type FeedCard =
   | { type: 'news'; data: NewsCard }
   | { type: 'combined'; data: { news: NewsCard; prediction: Prediction & { news_card: NewsCard } } }
   | { type: 'sponsored'; data: SponsoredCard }
-  | { type: 'notice'; data: { id: string; emoji: string; title: string; body: string } };
+  | { type: 'notice'; data: { id: string; emoji: string; title: string; body: string } }
+  | { type: 'idea'; data: Idea };

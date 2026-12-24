@@ -40,7 +40,7 @@ function ListenMock() {
       </View>
       <Text style={[type.overline, { color: colors.muted, marginTop: space.md }]}>Story 2 of 5</Text>
       <Text style={[type.title, { color: colors.text, textAlign: 'center' }]} numberOfLines={2}>
-        {sample?.news_card_headline ?? 'Markets rally as inflation cools'}
+        {sample?.news_card_headline ?? 'Nvidia unveils its next AI chip'}
       </Text>
       <View style={[styles.track, { backgroundColor: colors.border }]}>
         <View style={[styles.trackFill, { backgroundColor: colors.text }]} />
@@ -107,8 +107,8 @@ export default function TourScreen() {
 
   return (
     <OnboardingShell
-      step={4}
-      total={5}
+      step={3}
+      total={4}
       title={SLIDES[page].title}
       subtitle={SLIDES[page].body}
       cta={last ? 'Continue' : 'Next'}

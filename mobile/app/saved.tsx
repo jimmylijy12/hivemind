@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Text, View, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, BackHandler, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
@@ -6,7 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ArrowLeft } from 'lucide-react-native';
 import Thumb from '../components/Thumb';
 import { useTheme } from '../theme';
-import { NewsCard } from '../types';
+import { NewsCard, Idea } from '../types';
+import { getSavedIdeas, IDEA_KIND_LABEL } from '../services/ideas';
+import { useFocusEffect } from 'expo-router';
+import { fonts, radius } from '../constants/design';
+import { BRAND } from '../theme';
 import { getBookmarkedCards } from '../services/bookmarks';
 import NewsCardComponent from '../components/cards/NewsCard';
 import CommentsSheet from '../components/CommentsSheet';
@@ -24,6 +28,8 @@ export default function SavedScreen() {
   const { getToken, userId, isLoaded } = useAuth();
 
   const [cards, setCards] = useState<NewsCard[]>([]);
+  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const [tab, setTab] = useState<'ideas' | 'stories'>('ideas');
   const [loading, setLoading] = useState(true);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [commentsCardId, setCommentsCardId] = useState<string | null>(null);
@@ -34,12 +40,18 @@ export default function SavedScreen() {
     (async () => {
       try {
         const token = await getToken({ template: 'supabase' });
-        const data = await getBookmarkedCards(token, userId);
+        const [data, saved] = await Promise.all([getBookmarkedCards(token, userId), getSavedIdeas(token, userId).catch(() => [])]);
         setCards(data);
+        setIdeas(saved);
       } catch {}
       setLoading(false);
     })();
   }, [isLoaded, userId]);
+
+  useFocusEffect(useCallback(() => {
+    if (!isLoaded || !userId) return;
+    getToken({ template: 'supabase' }).then((t) => getSavedIdeas(t, userId)).then(setIdeas).catch(() => {});
+  }, [isLoaded, userId]));
 
   // Hardware back closes feed before exiting screen
   useEffect(() => {
@@ -104,11 +116,40 @@ export default function SavedScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn} activeOpacity={0.7}>
           <ChevronLeft size={24} color={colors.text} strokeWidth={2} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Saved Articles</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Saved</Text>
         <View style={styles.headerBtn} />
       </View>
 
-      {loading ? (
+      <View style={styles.segment}>
+        {(['ideas', 'stories'] as const).map((k) => (
+          <TouchableOpacity key={k} onPress={() => setTab(k)} style={[styles.segBtn, { backgroundColor: tab === k ? BRAND.honey : 'transparent', borderColor: colors.border }]} activeOpacity={0.8}>
+            <Text style={[styles.segText, { color: tab === k ? BRAND.onHoney : colors.text }]}>
+              {k === 'ideas' ? `Ideas (${ideas.length})` : `Stories (${cards.length})`}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {!loading && tab === 'ideas' ? (
+        ideas.length === 0 ? (
+          <View style={styles.centered}>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>No saved ideas</Text>
+            <Text style={[styles.emptySubtitle, { color: colors.muted }]}>Tap Save at the end of any idea to keep it here.</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={ideas}
+            keyExtractor={(i) => i.id}
+            contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 10 }}
+            renderItem={({ item }) => (
+              <TouchableOpacity onPress={() => router.push({ pathname: '/idea', params: { id: item.id } })} activeOpacity={0.85} style={[styles.ideaRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.ideaKind, { color: colors.brand }]}>{IDEA_KIND_LABEL[item.kind].toUpperCase()}</Text>
+                <Text style={[styles.ideaTitle, { color: colors.text }]} numberOfLines={3}>{item.title}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        )
+      ) : loading ? (
         <View style={styles.centered}>
           <ActivityIndicator color={colors.accent} size="large" />
         </View>
@@ -172,6 +213,12 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 17, fontWeight: '700' },
   emptySubtitle: { fontSize: 14, textAlign: 'center' },
   row: { gap: ITEM_GAP, marginBottom: ITEM_GAP },
+  segment: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  segBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  segText: { fontSize: 13, fontWeight: '600' },
+  ideaRow: { padding: 14, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, gap: 4 },
+  ideaKind: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
+  ideaTitle: { fontFamily: fonts.serifSemiBold, fontSize: 19, lineHeight: 24 },
   cell: { width: ITEM_SIZE },
   thumb: { width: ITEM_SIZE, height: ITEM_SIZE },
   // Feed overlay controls
