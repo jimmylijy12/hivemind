@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@clerk/clerk-expo';
 import { X } from 'lucide-react-native';
-import IdeaCard from '../components/cards/IdeaCard';
+import { IdeaArticle } from '../components/cards/IdeaCard';
 import { getIdea } from '../services/ideas';
 import { Idea } from '../types';
 import { space, type } from '../constants/design';
@@ -12,7 +12,7 @@ import { useTheme } from '../theme';
 
 /** One Idea full screen (from the Ideas tab, Saved, a news card's link, or hivemind://idea?id=). */
 export default function IdeaScreen() {
-  const { id, page } = useLocalSearchParams<{ id: string; page?: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -31,7 +31,7 @@ export default function IdeaScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]}>
       {idea ? (
-        <IdeaCard idea={idea} topInset={40} initialPage={Number(page) || 0} band={false} />
+        <IdeaArticle idea={idea} />
       ) : (
         <View style={styles.center}>
           {idea === undefined
@@ -41,12 +41,12 @@ export default function IdeaScreen() {
       )}
       <Pressable
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/ideas'))}
-        style={[styles.close, { top: insets.top + 4, backgroundColor: colors.card, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}
+        style={[styles.close, { top: insets.top + 10, backgroundColor: 'rgba(0,0,0,0.45)' }]}
         hitSlop={12}
         accessibilityRole="button"
         accessibilityLabel="Close"
       >
-        <X size={20} color={colors.text} strokeWidth={2.2} />
+        <X size={20} color="#FFFFFF" strokeWidth={2.2} />
       </Pressable>
     </View>
   );
