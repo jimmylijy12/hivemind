@@ -122,7 +122,7 @@ Writing rules:
 - title: a hook of 6-14 words that makes people want to read. No clickbait, no question marks unless it is a real question, no colons.
 - cards: exactly 5. heading: 2-6 words. body: 35-60 words, plain English, concrete details, one idea per card. The five cards should tell a story with a beginning, a turn and a payoff; the last card gives the takeaway.
 - Explain any technical term in a few words the first time it appears.
-- why_today: 1-2 sentences (under 45 words) connecting the idea to technology today. Keep it to what the sources support; if they say nothing current, draw the connection in general terms without new facts.
+- why_today: 1-2 sentences (under 45 words) on what the idea means for technology people use or read about today: the lesson, pattern or mechanism that still applies. Do not retell or summarise the story; the reader has just read it. Keep to what the sources support; if they say nothing current, draw the connection in general terms without new facts.
 - keywords: 5-10 lowercase terms that would appear in a news headline related to this idea (company names, products, technologies, people). Single words or short phrases.
 - Do not refer to "the sources", "Wikipedia" or "this article". Write as a self-contained piece."""
 
