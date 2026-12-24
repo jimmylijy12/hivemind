@@ -11,7 +11,7 @@ import { Category } from '../../types';
 import { radius, space, type } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
 
-/** Onboarding step 2: a real story card from their topics, as it appears in the feed. */
+/** Onboarding step 1: the newest AI/tech story, as it appears in the feed. */
 export default function StoryScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -20,16 +20,16 @@ export default function StoryScreen() {
   useEffect(() => {
     getOnboardingSample().then(setSample).catch(() => setSample(null));
   }, []);
-  // Offline or nothing live: skip the story and poll steps rather than block.
+  // Offline or nothing new: skip to the Ideas step rather than block.
   useEffect(() => {
-    if (sample === null) router.replace('/(auth)/tour');
+    if (sample === null) router.replace('/(auth)/try');
   }, [sample]);
 
   return (
     <OnboardingShell
-      step={2}
-      total={5}
-      title="Your news, in a minute"
+      step={1}
+      total={4}
+      title="Tech news, in a minute"
       subtitle="Every story is cut down to what matters, with a link to the full article."
       cta="Continue"
       ctaDisabled={!sample}

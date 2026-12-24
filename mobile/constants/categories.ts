@@ -30,16 +30,16 @@ export const CATEGORY_ICONS: Record<Category, string> = {
   entertainment: '🎬',
 };
 
-/** Topics shown in the app. Since 2026-12-21 HiveMind covers AI, tech, markets and crypto,
- * plus a small World section ("politics" in the database). Older categories stay in the
- * type and colour maps so old cards still render, but are no longer offered or queried. */
-export const ALL_CATEGORIES: Category[] = ['ai', 'tech', 'finance', 'crypto', 'politics'];
+/** Topics shown in the app. Since 2026-12-24 HiveMind is tech news (AI and Tech) plus Ideas.
+ * Older categories stay in the type and colour maps so old cards still render, but are no
+ * longer offered or queried. */
+export const ALL_CATEGORIES: Category[] = ['ai', 'tech'];
 
 /** One-line scope for each topic, shown in Curate and onboarding. */
 export const CATEGORY_DESCRIPTIONS: Record<Category, string> = {
   politics: 'The biggest headlines',
-  tech: 'Big Tech, startups, space',
-  ai: 'Models, labs, chips, policy',
+  tech: 'Big Tech, chips, software, gadgets',
+  ai: 'Models, labs, AI products, policy',
   space: 'Launches, missions, astronomy',
   crypto: 'Bitcoin, ETFs, stablecoins',
   finance: 'Stocks, earnings, the Fed',

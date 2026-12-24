@@ -1,7 +1,7 @@
 import { db } from './supabase';
 import { voteCounts } from './counts';
 import { assembleFeed } from '../lib/feed';
-import { Category, FeedCard, NewsCard, Prediction } from '../types';
+import { Category, FeedCard, NewsCard } from '../types';
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -50,23 +50,8 @@ export async function fetchAndAssembleFeed(
 
   if (news.length === 0) return [];
 
-  const newsIds = news.map((n) => n.id);
-  const { data: predData, error: predError } = await client
-    .from('predictions')
-    .select('*')
-    .in('news_card_id', newsIds)
-    .eq('status', 'live')
-    .or(`resolves_at.is.null,resolves_at.gt.${new Date().toISOString()}`);
-
-  if (predError) throw predError;
-
-  const predictions: Prediction[] = predData ?? [];
-  const newsMap = new Map(news.map((n) => [n.id, n]));
-  const predsWithNews = predictions
-    .map((p) => ({ ...p, news_card: newsMap.get(p.news_card_id)! }))
-    .filter((p) => p.news_card != null);
-
-  return assembleFeed(news, predsWithNews, Date.now(), options);
+  // Polls were removed on 2026-12-24: stories are shown without a question.
+  return assembleFeed(news, [], Date.now(), options);
 }
 
 /** Vote percentages via two head-only count queries: no rows are downloaded, so it stays

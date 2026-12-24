@@ -4,14 +4,12 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, FadeIn } from 'react-native-reanimated';
 import { getShowcase, ShowcaseItem } from '../../services/onboardingSample';
-import { getLabels } from '../cards/CombinedCard';
-import { catLabel, fmtCount } from '../../lib/format';
+import { IDEA_KIND_LABEL } from '../../services/ideas';
+import { catLabel, displaySource } from '../../lib/format';
 import { fonts, radius, space, type } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
 
 const INTERVAL = 3200;
-/** Below this many votes a percentage says little, so the card shows the choices. */
-const MIN_VOTES_FOR_RESULT = 20;
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
 /** One card in the stack. `slot` 0 is the front; -1 is leaving (swiped up), 1–2 sit behind. */
@@ -30,41 +28,29 @@ function StackCard({ item, slot }: { item: ShowcaseItem; slot: number }) {
     zIndex: Math.round(10 - s.value),
   }));
 
-  const { a, b } = getLabels(item.type, item.option_a, item.option_b);
-  const lead = item.pctA >= item.pctB ? { label: a, pct: item.pctA } : { label: b, pct: item.pctB };
+  if (item.kind === 'idea') {
+    const { idea } = item;
+    return (
+      <Animated.View style={[styles.card, styles.ideaCard, style]} pointerEvents="none">
+        <Text style={[type.overline, { color: BRAND.honey }]}>Idea · {IDEA_KIND_LABEL[idea.kind]}</Text>
+        <Text style={styles.ideaTitle} numberOfLines={4}>{idea.title}</Text>
+        <View style={styles.ideaRule} />
+        <Text style={[type.bodySm, styles.ideaLead]} numberOfLines={4}>{idea.cards[0]?.body}</Text>
+      </Animated.View>
+    );
+  }
 
+  const { story } = item;
   return (
     <Animated.View style={[styles.card, style]} pointerEvents="none">
-      {item.image_url ? (
-        <Image source={{ uri: item.image_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+      {story.image_url ? (
+        <Image source={{ uri: story.image_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
       ) : null}
       <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.88)']} locations={[0.25, 0.5, 1]} style={StyleSheet.absoluteFill} />
       <View style={styles.cardText}>
-        <Text style={[type.overline, styles.cat]}>{catLabel(item.news_card_category)}</Text>
-        <Text style={[type.headlineSm, styles.headline]} numberOfLines={3}>{item.news_card_headline}</Text>
-        <View style={styles.poll}>
-          <Text style={[type.label, styles.question]} numberOfLines={2}>{item.question}</Text>
-          {item.totalVotes >= MIN_VOTES_FOR_RESULT ? (
-            <>
-              <View style={styles.bar}>
-                <View style={[styles.barA, { flex: Math.max(item.pctA, 4) }]} />
-                <View style={[styles.barB, { flex: Math.max(item.pctB, 4) }]} />
-              </View>
-              <Text style={[type.caption, styles.result]} numberOfLines={1}>
-                {`${lead.pct}% say ${lead.label} · ${fmtCount(item.totalVotes)} votes`}
-              </Text>
-            </>
-          ) : (
-            // Too few votes for a meaningful split: show the choices instead of a result.
-            <View style={styles.options}>
-              {[a, b].map((label, k) => (
-                <View key={k} style={styles.option}>
-                  <Text style={[type.label, { color: '#FFFFFF' }]} numberOfLines={1}>{label}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
+        <Text style={[type.overline, styles.cat]}>{catLabel(story.news_card_category)} · {displaySource(story.news_card_source)}</Text>
+        <Text style={[type.headlineSm, styles.headline]} numberOfLines={3}>{story.news_card_headline}</Text>
+        <Text style={[type.caption, styles.result]} numberOfLines={2}>{story.body}</Text>
       </View>
     </Animated.View>
   );
@@ -114,7 +100,7 @@ export default function StoryStack() {
   // each card animates between slots instead of remounting.
   const visible = n >= 4 ? [-1, 0, 1, 2] : n === 1 ? [0] : [0, 1].slice(0, n);
   return (
-    <Animated.View entering={FadeIn.duration(400)} style={styles.wrap} accessible accessibilityLabel={`Example story: ${items[i % n].news_card_headline}`}>
+    <Animated.View entering={FadeIn.duration(400)} style={styles.wrap} accessible accessibilityLabel={`Example: ${(() => { const it = items[i % n]; return it.kind === 'idea' ? it.idea.title : it.story.news_card_headline; })()}`}>
       {visible.map((slot) => {
         const idx = (((i + slot) % n) + n) % n;
         return <StackCard key={`${idx}`} item={items[idx]} slot={slot} />;
@@ -133,6 +119,10 @@ const styles = StyleSheet.create({
   },
   cardText: { flex: 1, justifyContent: 'flex-end', padding: space.lg, gap: space.xs },
   cat: { color: 'rgba(255,255,255,0.8)' },
+  ideaCard: { backgroundColor: '#1C1917', padding: space.lg, justifyContent: 'center' },
+  ideaTitle: { fontFamily: fonts.serifBold, fontSize: 28, lineHeight: 34, letterSpacing: -0.5, color: '#FFFFFF', marginTop: space.sm },
+  ideaRule: { width: 40, height: 3, borderRadius: 2, backgroundColor: BRAND.honey, marginVertical: space.md },
+  ideaLead: { color: 'rgba(255,255,255,0.78)' },
   headline: { color: '#FFFFFF', fontFamily: fonts.serifBold },
   poll: {
     marginTop: space.xs, padding: space.sm, borderRadius: radius.lg, gap: 8,
