@@ -21,6 +21,7 @@ import {
 } from '../../services/profile';
 import { FREE_DAILY_LIMIT, refreshPremium } from '../../services/dailyLimit';
 import { getStreakCount, getStreakFreezes } from '../../services/streak';
+import { getSeenIdeaIds } from '../../services/ideas';
 import { getNotifPrefs, setNotifPref, requestNotifications, notificationsGranted, NotifKind, NotifPrefs } from '../../services/notifications';
 import StreakBanner from '../../components/StreakBanner';
 import PaywallModal from '../../components/PaywallModal';
@@ -52,6 +53,7 @@ export default function ProfileScreen() {
   const [dailyCount, setDailyCount] = useState(0);
   const [streakCount, setStreakCount] = useState(0);
   const [stats, setStats] = useState<{ votes: number; read: number } | null>(null);
+  const [ideasRead, setIdeasRead] = useState<number | undefined>(undefined);
   const [topicCount, setTopicCount] = useState<number | null>(null);
   const [freezes, setFreezes] = useState<number | null>(null);
   const [notifPrefs, setNotifPrefs] = useState<NotifPrefs | null>(null);
@@ -125,6 +127,7 @@ export default function ProfileScreen() {
           setDailyCount(effectiveDailyCount(p));
           setStreakCount(sc);
           if (st) setStats(st);
+          getSeenIdeaIds(userId).then((ids) => setIdeasRead(ids.size)).catch(() => {});
           setTopicCount(topics.length);
         } catch (e) {
           console.error('Profile load error:', e);
@@ -349,7 +352,7 @@ export default function ProfileScreen() {
         {/* Stats: what you've done here, at a glance */}
         <View style={styles.statsRow}>
           {[
-            { value: stats?.votes, label: stats?.votes === 1 ? 'vote cast' : 'votes cast' },
+            { value: ideasRead, label: ideasRead === 1 ? 'idea read' : 'ideas read' },
             { value: stats?.read, label: stats?.read === 1 ? 'story read' : 'stories read' },
             {
               value: streakCount,
@@ -414,7 +417,6 @@ export default function ProfileScreen() {
           {([
             { kind: 'streak', label: 'Streak reminder', detail: '7pm if you haven’t opened the app' },
             { kind: 'briefing', label: 'Morning headline', detail: 'The top story at 8am' },
-            { kind: 'polls', label: 'Poll results', detail: 'How the hive voted, a day later' },
           ] as const).map(({ kind, label, detail }, i, arr) => (
             <View
               key={kind}

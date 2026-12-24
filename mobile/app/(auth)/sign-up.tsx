@@ -123,7 +123,7 @@ export default function SignUpScreen() {
             <View style={styles.headerWrap}>
               <Text style={[styles.pageTitle, { color: colors.text }]}>{fromOnboarding ? 'Save your picks' : 'Join HiveMind'}</Text>
               <Text style={[styles.pageSubtitle, { color: colors.muted }]}>
-                {fromOnboarding ? 'Create a free account to keep your topics and your vote.' : 'Create a free account to start predicting'}
+                {fromOnboarding ? 'Create a free account to save stories and ideas.' : 'Create a free account to get started'}
               </Text>
             </View>
 

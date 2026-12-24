@@ -57,7 +57,7 @@ function StackCard({ item, slot }: { item: ShowcaseItem; slot: number }) {
 }
 
 /**
- * A stack of today's real stories with their polls, swiping up on its own: the
+ * A stack of today's real stories and Ideas, swiping up on its own: the
  * welcome screen shows the product rather than describing it.
  */
 export default function StoryStack() {

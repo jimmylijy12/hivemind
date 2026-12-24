@@ -39,7 +39,7 @@ const COMPARE: { label: string; free: string | boolean; premium: string | boolea
   { label: 'Ask questions a day', free: '5', premium: '50' },
   { label: 'Promo cards', free: true, premium: false },
   { label: 'Narrator voices', free: '1', premium: '13' },
-  { label: 'Audio briefing & polls', free: true, premium: true },
+  { label: 'Ideas & audio briefing', free: true, premium: true },
 ];
 
 type Plan = { pkg: PurchasesPackage; kind: 'annual' | 'monthly' };
@@ -166,7 +166,7 @@ export default function UpgradeScreen() {
           <Text style={[styles.kicker, { color: colors.brand }]}>HIVEMIND PREMIUM</Text>
           <Text style={[styles.title, { color: colors.text }]}>Read without limits.</Text>
           <Text style={[type.body, styles.subtitle, { color: colors.muted }]}>
-            Every story and every poll, with no daily cap.
+            Every story, with no daily cap.
           </Text>
         </Animated.View>
 

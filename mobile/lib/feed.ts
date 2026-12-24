@@ -19,6 +19,9 @@ function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
   return result;
 }
 
+/** Polls are off. Kept as a switch so the old CombinedCard code path stays intact. */
+export const SHOW_POLLS: boolean = false;
+
 export const SPONSORED_EVERY = 8; // one sponsored card after every 7 stories
 
 export function assembleFeed(
@@ -28,6 +31,10 @@ export function assembleFeed(
   { includeSponsored = true }: { includeSponsored?: boolean } = {}
 ): FeedCard[] {
   if (news.length === 0) return [];
+
+  // Polls were retired on 2026-12-24: every feed (main, category, search, trending)
+  // shows plain stories, even for older cards that still have a poll in the database.
+  if (SHOW_POLLS === false) predictions = [];
 
   // Index predictions by their parent news card (first pred per news card wins)
   const predByNewsId = new Map<string, Prediction & { news_card: NewsCard }>();
