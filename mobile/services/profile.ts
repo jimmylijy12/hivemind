@@ -1,4 +1,4 @@
-import { ALL_CATEGORIES } from '../constants/categories';
+import { ALL_CATEGORIES, TECH_SUBTOPICS } from '../constants/categories';
 import { db } from './supabase';
 import { Category, NewsCard, Profile } from '../types';
 
@@ -169,11 +169,24 @@ export async function getInterests(
     .select('category')
     .eq('user_id', userId);
 
-  // Topics retired in the 2026-12-21 refocus (sports, war, ...) are ignored; callers fall
-  // back to the default topics when nothing is left.
-  return (data ?? [])
-    .map((d: { category: string }) => d.category as Category)
-    .filter((c) => ALL_CATEGORIES.includes(c));
+  let cats = (data ?? []).map((d: { category: string }) => d.category as Category);
+
+  // "tech" was split into finer topics on 2026-12-24: an account that followed it now
+  // follows all of them (saved once, so Curate can change them one by one).
+  if (cats.includes('tech')) {
+    const add = TECH_SUBTOPICS.filter((c) => !cats.includes(c));
+    const { error } = await client
+      .from('user_interests')
+      .upsert(add.map((category) => ({ user_id: userId, category, weight: 1 })), { onConflict: 'user_id,category' });
+    if (!error) {
+      await client.from('user_interests').delete().eq('user_id', userId).eq('category', 'tech');
+    }
+    cats = [...cats.filter((c) => c !== 'tech'), ...add];
+  }
+
+  // Retired topics (sports, war, markets, ...) are ignored; callers fall back to the
+  // default topics when nothing is left.
+  return cats.filter((c) => ALL_CATEGORIES.includes(c));
 }
 
 export async function completeOnboarding(

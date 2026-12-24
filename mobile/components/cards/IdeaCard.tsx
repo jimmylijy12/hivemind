@@ -27,13 +27,15 @@ interface Props {
   topInset?: number;
   /** Page to open on (0 = cover); used by hivemind://idea?id=…&page=N. */
   initialPage?: number;
+  /** Dark strip behind the feed's white category tabs. Off in the full-screen reader. */
+  band?: boolean;
 }
 
 /**
  * An Idea in the vertical feed: a cover, its five cards and a closing page, swiped
  * sideways. Swiping up or down moves to the next story as usual.
  */
-function IdeaCard({ idea, topInset = 0, initialPage = 0 }: Props) {
+function IdeaCard({ idea, topInset = 0, initialPage = 0, band = true }: Props) {
   const { isDark, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const barSpace = useContext(CardBottomSpace);
@@ -97,7 +99,7 @@ function IdeaCard({ idea, topInset = 0, initialPage = 0 }: Props) {
   return (
     <View style={[styles.card, { backgroundColor: colors.bg }]}>
       {/* The feed's category tabs are white text made for photos: give them a dark band. */}
-      {topInset > 0 && (
+      {band && topInset > 0 && (
         <View style={[styles.band, { height: insets.top + topInset, backgroundColor: isDark ? '#161616' : '#1C1917' }]} pointerEvents="none" />
       )}
       {/* Progress: one segment per page, like stories. */}

@@ -1,3 +1,4 @@
+import { NO_OLD_SCIENCE } from '../constants/categories';
 import { db } from './supabase';
 import { voteCounts } from './counts';
 import { assembleFeed } from '../lib/feed';
@@ -29,6 +30,7 @@ export async function fetchAndAssembleFeed(
     .from('news_cards')
     .select('*')
     .in('category', categories)
+    .or(NO_OLD_SCIENCE)
     .order('published_at', { ascending: false })
     .limit(Math.min(MAX_CANDIDATES, Math.max(100, batchSize + seenIds.length)));
 

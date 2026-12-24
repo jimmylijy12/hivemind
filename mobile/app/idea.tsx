@@ -31,7 +31,7 @@ export default function IdeaScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]}>
       {idea ? (
-        <IdeaCard idea={idea} topInset={40} initialPage={Number(page) || 0} />
+        <IdeaCard idea={idea} topInset={40} initialPage={Number(page) || 0} band={false} />
       ) : (
         <View style={styles.center}>
           {idea === undefined
@@ -41,12 +41,12 @@ export default function IdeaScreen() {
       )}
       <Pressable
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/ideas'))}
-        style={[styles.close, { top: insets.top + 4 }]}
+        style={[styles.close, { top: insets.top + 4, backgroundColor: colors.card, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}
         hitSlop={12}
         accessibilityRole="button"
         accessibilityLabel="Close"
       >
-        <X size={20} color="#FFFFFF" strokeWidth={2.2} />
+        <X size={20} color={colors.text} strokeWidth={2.2} />
       </Pressable>
     </View>
   );
@@ -55,5 +55,5 @@ export default function IdeaScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  close: { position: 'absolute', right: space.md, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)', zIndex: 5 },
+  close: { position: 'absolute', right: space.md, width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
 });

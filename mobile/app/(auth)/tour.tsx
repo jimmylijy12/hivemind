@@ -107,8 +107,8 @@ export default function TourScreen() {
 
   return (
     <OnboardingShell
-      step={3}
-      total={4}
+      step={4}
+      total={5}
       title={SLIDES[page].title}
       subtitle={SLIDES[page].body}
       cta={last ? 'Continue' : 'Next'}

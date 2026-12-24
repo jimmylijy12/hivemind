@@ -9,7 +9,7 @@ import { Idea } from '../../types';
 import { fonts, radius, space, type } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
 
-/** Onboarding step 2: an Idea, the other half of the app (short stories on tech history,
+/** Onboarding step 3: an Idea, the other half of the app (short stories on tech history,
  * how things work and company stories). Shows the cover and the first two cards. */
 export default function IdeaStepScreen() {
   const router = useRouter();
@@ -32,8 +32,8 @@ export default function IdeaStepScreen() {
 
   return (
     <OnboardingShell
-      step={2}
-      total={4}
+      step={3}
+      total={5}
       title="Plus ideas worth keeping"
       subtitle="Short stories on tech history, how things work and the companies behind them. Swipe through in two minutes."
       cta="Continue"

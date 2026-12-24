@@ -47,13 +47,14 @@ export default function TopicsStep({
       step={step}
       total={total}
       back={back}
-      title="What do you follow?"
-      subtitle="Pick at least 2. You can change these any time in Curate."
+      title="What tech do you follow?"
+      subtitle="Pick at least 2. Your feed only shows these, and you can change them any time."
       cta={left > 0 ? `Pick ${left} more` : 'Continue'}
       ctaDisabled={left > 0}
       onCta={confirm}
       loading={loading}
       error={error}
+      scroll
     >
       <View style={styles.grid}>
         {ALL_CATEGORIES.map((cat) => (

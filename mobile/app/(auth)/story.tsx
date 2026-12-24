@@ -11,7 +11,7 @@ import { Category } from '../../types';
 import { radius, space, type } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
 
-/** Onboarding step 1: the newest AI/tech story, as it appears in the feed. */
+/** Onboarding step 2: the newest story in the topics they picked, as it appears in the feed. */
 export default function StoryScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -27,8 +27,8 @@ export default function StoryScreen() {
 
   return (
     <OnboardingShell
-      step={1}
-      total={4}
+      step={2}
+      total={5}
       title="Tech news, in a minute"
       subtitle="Every story is cut down to what matters, with a link to the full article."
       cta="Continue"

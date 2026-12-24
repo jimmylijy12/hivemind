@@ -38,7 +38,7 @@ export default function WelcomeScreen() {
       <Animated.View entering={FadeIn.delay(350).duration(400)}>
         <PressableScale
           haptic
-          onPress={() => router.push('/(auth)/story')}
+          onPress={() => router.push('/(auth)/topics')}
           style={[styles.cta, { backgroundColor: BRAND.honey }]}
           accessibilityRole="button"
         >
