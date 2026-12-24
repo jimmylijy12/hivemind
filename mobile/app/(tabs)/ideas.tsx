@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import { Bookmark } from 'lucide-react-native';
 import { Idea, IdeaKind } from '../../types';
 import { getAllIdeas, getSeenIdeaIds, IDEA_KINDS, IDEA_KIND_LABEL } from '../../services/ideas';
@@ -80,6 +81,7 @@ export default function IdeasScreen() {
   const renderItem = ({ item }: { item: Idea }) => {
     const Icon = KIND_ICON[item.kind];
     const read = seen.has(item.id);
+    const thumb = item.cards[0]?.cover?.url ?? item.cards.find((c) => c.image)?.image?.url;
     return (
       <Pressable
         onPress={() => router.push({ pathname: '/idea', params: { id: item.id } })}
@@ -94,8 +96,13 @@ export default function IdeasScreen() {
             {read ? 'Read' : `${item.read_minutes} min`}
           </Text>
         </View>
-        <Text style={[styles.rowTitle, { color: colors.text, opacity: read ? 0.6 : 1 }]} numberOfLines={3}>{item.title}</Text>
-        <Text style={[type.bodySm, { color: colors.muted }]} numberOfLines={2}>{item.cards[0]?.body}</Text>
+        <View style={styles.rowMain}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={[styles.rowTitle, { color: colors.text, opacity: read ? 0.6 : 1 }]} numberOfLines={3}>{item.title}</Text>
+            <Text style={[type.bodySm, { color: colors.muted }]} numberOfLines={2}>{item.cards[0]?.body}</Text>
+          </View>
+          {thumb && <Image source={{ uri: thumb }} style={[styles.thumb, { opacity: read ? 0.6 : 1 }]} contentFit="cover" recyclingKey={thumb} transition={150} />}
+        </View>
       </Pressable>
     );
   };
@@ -128,6 +135,8 @@ const styles = StyleSheet.create({
   savedChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth },
   row: { marginHorizontal: 18, marginBottom: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, gap: 6 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowMain: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  thumb: { width: 84, height: 84, borderRadius: radius.md },
   rowTitle: { fontFamily: fonts.serifSemiBold, fontSize: 20, lineHeight: 25, letterSpacing: -0.2 },
   empty: { textAlign: 'center', marginTop: space.xxxl, paddingHorizontal: space.xl },
 });

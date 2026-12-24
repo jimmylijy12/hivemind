@@ -17,7 +17,11 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { Heart, MessageCircle, Share2, Bookmark, ArrowUpRight, Sparkles } from 'lucide-react-native';
+import { Heart, MessageCircle, Share2, Bookmark, ArrowUpRight, Sparkles, Headphones, Pause } from 'lucide-react-native';
+import { useAuth } from '@clerk/clerk-expo';
+import { briefingPlayer, useBriefingPlayer } from '../../services/briefingPlayer';
+import { ideaAudio } from '../../services/ideaAudio';
+import { useRcPremium } from '../../services/dailyLimit';
 import { CATEGORY_COLORS, CATEGORY_ICONS } from '../../constants/categories';
 import { motion, radius, scaledLineHeight, space, type } from '../../constants/design';
 import { NewsCard } from '../../types';
@@ -223,6 +227,33 @@ function PopIcon({ active, children }: { active: boolean; children: React.ReactN
  * the right. Sits on the solid sheet (always legible, in thumb reach) instead of a
  * TikTok-style column floating over the photo, which only suits full-bleed video.
  */
+/** Listen to this one story with the Today in 5 narrator (AI voice for recent stories,
+ * the phone's voice otherwise). Tapping again pauses. */
+function ListenStoryButton({ news, color, border }: { news: NewsCard; color: string; border: string }) {
+  const { getToken } = useAuth();
+  const premium = useRcPremium();
+  const p = useBriefingPlayer();
+  const mine = p.stories.length === 1 && p.stories[0]?.id === news.id;
+  const playing = mine && (p.status === 'playing' || p.status === 'loading');
+  const onPress = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (mine && p.status !== 'idle' && p.status !== 'done') { briefingPlayer.toggle(); return; }
+    ideaAudio.stop();
+    await briefingPlayer.load([news], () => getToken({ template: 'supabase' }), premium);
+    briefingPlayer.play();
+  };
+  return (
+    <PressableScale
+      style={[styles.listenBtn, { borderColor: border }]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={playing ? 'Pause' : 'Listen to this story'}
+    >
+      {playing ? <Pause size={15} color={color} strokeWidth={2.4} /> : <Headphones size={15} color={color} strokeWidth={2.2} />}
+    </PressableScale>
+  );
+}
+
 export function ActionRow({
   news, isDark, liked, likeCount, bookmarked, commentCount, onLike, onBookmark, onComments,
 }: ActionRowProps) {
@@ -276,6 +307,7 @@ export function ActionRow({
       </View>
 
       <View style={styles.actionGroupRight}>
+        <ListenStoryButton news={news} color={primary} border={isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)'} />
         <PressableScale
           style={[styles.askBtn, { borderColor: isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)' }]}
           onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setAskOpen(true); }}
@@ -341,6 +373,7 @@ const styles = StyleSheet.create({
   aiLabel: { flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: space.xs },
   offscreen: { position: 'absolute', left: -10000, top: 0 },
   actionGroupRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  listenBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   askBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: space.sm, minHeight: 40 },
   actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   actionGroup: { flexDirection: 'row', alignItems: 'center', gap: space.md + 2 },

@@ -1,7 +1,7 @@
 # Writes new HiveMind Ideas once a week: Claude picks topics not covered yet, writes each
 # from Wikipedia articles only, and a second pass fact-checks it against them. Ideas that
 # fail the check are stored as drafts (not shown in the app).
-# Uses the same secrets as the news pipeline.
+# Uses the same secrets as the news pipeline, plus OPENAI_API_KEY for narration (optional).
 name: Ideas
 
 on:
@@ -38,6 +38,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          # Optional: narration is skipped without it.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: python ideas.py --propose "${{ github.event.inputs.count || '5' }}"
       - name: Keep the review file
         if: always()

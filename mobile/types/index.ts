@@ -88,6 +88,9 @@ export type IdeaKind = 'history' | 'how' | 'company' | 'idea' | 'people';
 
 /** A short original piece (5 cards) on tech history, how things work, a company story,
  * a big idea or a person. Written by the pipeline (ideas.py) from cited sources. */
+/** A freely licensed picture (Wikimedia Commons) with its required credit line. */
+export interface IdeaImage { url: string; credit: string; page?: string }
+
 export interface Idea {
   id: string;
   slug: string;
@@ -95,7 +98,8 @@ export interface Idea {
   kind: IdeaKind;
   topic: 'ai' | 'tech';
   read_minutes: number;
-  cards: { heading: string; body: string }[];
+  /** cards[0].cover is the cover picture; any card may have its own picture. */
+  cards: { heading: string; body: string; image?: IdeaImage; cover?: IdeaImage }[];
   why_today: string | null;
   sources: { title: string; url: string }[];
   keywords: string[];

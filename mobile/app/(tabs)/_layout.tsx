@@ -3,7 +3,7 @@ import React, { useRef, useCallback } from 'react';
 import { Text, View, TouchableOpacity, StyleSheet, Animated, Dimensions, Easing } from 'react-native';
 import { Tabs, useFocusEffect } from 'expo-router';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Home, Lightbulb, Search, User } from 'lucide-react-native';
+import { Home, Lightbulb, Search, SlidersHorizontal, User } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -11,8 +11,8 @@ import { motion } from '../../constants/design';
 import { useTheme } from '../../theme';
 
 
-/** Tab routes with no button in the bar (Curate opens from the feed's filter button). */
-const HIDDEN_TABS = new Set(['curate', 'notifications']);
+/** Tab routes with no button in the bar (the old Predictions screen). */
+const HIDDEN_TABS = new Set(['notifications']);
 
 // Shared ref — tab screens read this to determine slide-in direction
 export const tabDirectionRef = { value: 0 };
@@ -178,6 +178,15 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
+          name="curate"
+          options={{
+            title: 'Topics',
+            tabBarIcon: ({ color, size, focused }) => (
+              <SlidersHorizontal color={color} size={size} strokeWidth={focused ? 2.2 : 1.6} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="search"
           options={{
             title: 'Search',
@@ -186,9 +195,8 @@ export default function TabsLayout() {
             ),
           }}
         />
-        {/* Not in the bar: Curate opens from the feed's filter button; the old Predictions
-            screen is kept only for links from older notifications. */}
-        <Tabs.Screen name="curate" options={{ href: null, title: 'Curate' }} />
+        {/* Not in the bar: the old Predictions screen, kept only for links from older
+            notifications. */}
         <Tabs.Screen name="notifications" options={{ href: null, title: 'Predictions' }} />
         <Tabs.Screen
           name="profile"
