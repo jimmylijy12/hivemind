@@ -81,9 +81,9 @@ export default function CurateScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 110 }]}
       >
-        <Text style={[styles.title, { color: colors.text }]}>curate your feed.</Text>
+        <Text style={[styles.title, { color: colors.text }]}>your topics.</Text>
         <Text style={[type.bodySm, { color: colors.muted }]}>
-          Your For You feed mixes the topics you pick. Tap the arrow to browse one on its own.
+          Pick the tech you want. For You only shows these topics, and each one gets its own tab in the feed. Tap the arrow to browse one on its own.
         </Text>
         <Text style={[type.label, styles.count, { color: colors.text }]}>
           {loaded ? `${interests.size} of ${ALL_CATEGORIES.length} topics` : ' '}

@@ -135,6 +135,13 @@ function retime(segs: Segment[], engine: 'ai' | 'phone' = state.engine): { segme
 
 function buildSegments(stories: NewsCard[], engine: 'ai' | 'phone'): Segment[] {
   const day = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+  // A single story (Listen on a card) plays on its own: no briefing intro or outro.
+  if (stories.length === 1) {
+    const s0 = stories[0];
+    return engine === 'ai'
+      ? [{ text: `${s0.headline}. ${s0.body}`, story: 0, start: 0, dur: 0 }]
+      : [{ text: `${s0.headline}.`, story: 0, start: 0, dur: 0 }, ...sentences(s0.body).map((t) => ({ text: t, story: 0, start: 0, dur: 0 }))];
+  }
   if (engine === 'ai') {
     return [
       { text: 'Here’s your HiveMind briefing. Five stories, about five minutes.', story: -1, start: 0, dur: 0 },

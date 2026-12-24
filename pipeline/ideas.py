@@ -295,6 +295,13 @@ def main():
         f.write("\n".join(review))
     log(f"Ideas: {published} published, {drafted} kept as draft. Review: ideas_out/review.md")
 
+    # Pictures and narration for the newly published ones (see ideas_media.py).
+    if not NO_DB and published:
+        import ideas_media
+        new = [r for r in supabase.table("ideas").select("slug, title, cards, sources, why_today")
+               .in_("slug", list(checked)).eq("status", "published").execute().data]
+        ideas_media.run(new)
+
 
 if __name__ == "__main__":
     main()
