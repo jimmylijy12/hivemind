@@ -20,11 +20,18 @@ import { checkAndUpdateStreak, StreakData } from '../../services/streak';
 import { FeedCard, Profile, Category } from '../../types';
 import { useTheme } from '../../theme';
 import CombinedCard from '../../components/cards/CombinedCard';
+import { ALL_CATEGORIES, TECH_SUBTOPICS } from '../../constants/categories';
 import NewsCard from '../../components/cards/NewsCard';
 import IdeaCard from '../../components/cards/IdeaCard';
 import { pickFeedIdeas } from '../../services/ideas';
 
 const IDEA_EVERY = 3; // one Idea after every 3 stories on For You
+
+/** For You also shows older cards filed under the retired catch-all "tech" topic when the
+ * user follows any non-AI tech topic (those cards predate the finer topics). */
+function withLegacyTech(cats: Category[]): Category[] {
+  return cats.some((c) => TECH_SUBTOPICS.includes(c)) ? [...cats, 'tech'] : cats;
+}
 import SponsoredCard from '../../components/cards/SponsoredCard';
 import NoticeCard from '../../components/cards/NoticeCard';
 import { catLabel } from '../../lib/format';
@@ -195,7 +202,7 @@ export default function FeedScreen() {
       const token = await getToken({ template: 'supabase' });
       const tab = activeTabRef.current;
       const cats = tab === 'all'
-        ? (categoriesRef.current.length ? categoriesRef.current : ['ai', 'tech'] as Category[])
+        ? withLegacyTech(categoriesRef.current.length ? categoriesRef.current : ALL_CATEGORIES)
         : [tab];
       const seen = Array.from(seenIds.current);
 
@@ -290,7 +297,7 @@ export default function FeedScreen() {
         seenIds.current = new Set([...asyncSeenSet, ...dbSeenIds]);
         const cats = await getInterests(token, userId);
         if (cancelled) return;
-        const resolved = cats.length ? cats : ['ai', 'tech'] as Category[];
+        const resolved = cats.length ? cats : ALL_CATEGORIES;
         categoriesRef.current = resolved;
         setCategories(resolved);
 
@@ -346,7 +353,7 @@ export default function FeedScreen() {
               paywallLockedRef.current = false;
             }
           }
-          const resolved = (cats.length ? cats : ['ai', 'tech']) as Category[];
+          const resolved = cats.length ? cats : ALL_CATEGORIES;
           const currentCats = categoriesRef.current;
           const categoriesChanged =
             resolved.length !== currentCats.length ||

@@ -10,7 +10,15 @@ export type Category =
   | 'health'
   | 'science'
   | 'climate'
-  | 'entertainment';
+  | 'entertainment'
+  // Finer tech topics (2026-12-24)
+  | 'chips'
+  | 'gadgets'
+  | 'software'
+  | 'dev'
+  | 'security'
+  | 'startups'
+  | 'bigtech';
 
 export type PredictionType = 'prediction' | 'versus' | 'opinion';
 

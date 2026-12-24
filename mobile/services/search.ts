@@ -1,4 +1,4 @@
-import { ALL_CATEGORIES } from '../constants/categories';
+import { QUERY_CATEGORIES as ALL_CATEGORIES, NO_OLD_SCIENCE, TECH_SUBTOPICS } from '../constants/categories';
 import { db } from './supabase';
 import { likeCounts, voteCounts } from './counts';
 import { assembleFeed } from '../lib/feed';
@@ -49,7 +49,7 @@ export async function searchNewsCards(
   const terms = searchTerms(query.slice(0, 100));
   if (terms.length === 0) return [];
   const client = db(token);
-  let q = client.from('news_cards').select('*').in('category', ALL_CATEGORIES);
+  let q = client.from('news_cards').select('*').in('category', ALL_CATEGORIES).or(NO_OLD_SCIENCE);
   for (const t of terms) {
     const pattern = ilikePattern(t);
     q = q.or(`headline.ilike.${pattern},body.ilike.${pattern}`); // successive .or() calls are ANDed
@@ -84,6 +84,7 @@ async function rankTrending(client: ReturnType<typeof db>, limit: number): Promi
     .select('*')
     .gte('published_at', since)
     .in('category', ALL_CATEGORIES)
+    .or(NO_OLD_SCIENCE)
     .order('published_at', { ascending: false })
     .limit(200);
   const news = (data ?? []) as NewsCard[];
@@ -147,6 +148,7 @@ export async function getCategoryFeed(
     .from('news_cards')
     .select('*')
     .eq('category', category)
+    .or(NO_OLD_SCIENCE)
     .order('published_at', { ascending: false })
     .limit(50);
   const seenSet = new Set(seenIds);
@@ -165,7 +167,9 @@ export async function getBriefing(
 ): Promise<NewsCard[]> {
   const ranked = await rankTrending(db(token), 200);
   const dayAgo = Date.now() - 30 * 3600e3;
-  const want = new Set(categories);
+  const want = new Set<string>(categories);
+  // Older cards filed under the retired catch-all "tech" count for any non-AI tech topic.
+  if (categories.some((c) => TECH_SUBTOPICS.includes(c))) want.add('tech');
   const picked: NewsCard[] = [];
   const perCat = new Map<string, number>();
   const seenHeadlines = new Set<string>();

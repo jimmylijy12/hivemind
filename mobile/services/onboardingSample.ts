@@ -4,9 +4,10 @@
  * Everything here is public (no token).
  */
 import { db } from './supabase';
-import { ALL_CATEGORIES } from '../constants/categories';
+import { QUERY_CATEGORIES, NO_OLD_SCIENCE } from '../constants/categories';
 import { getAllIdeas } from './ideas';
 import { Idea } from '../types';
+import { loadDraft } from './onboardingDraft';
 
 export interface OnboardingSample {
   news_card_id: string;
@@ -41,10 +42,11 @@ function recentStories(): Promise<OnboardingSample[]> {
     const { data, error } = await db(null)
       .from('news_cards')
       .select('id, headline, category, source_name, published_at, image_url, body')
-      .in('category', ALL_CATEGORIES)
+      .in('category', QUERY_CATEGORIES)
+      .or(NO_OLD_SCIENCE)
       .not('image_url', 'is', null)
       .order('published_at', { ascending: false })
-      .limit(12);
+      .limit(40);
     if (error) throw error;
     return ((data ?? []) as Row[]).map(toSample);
   })();
@@ -52,9 +54,11 @@ function recentStories(): Promise<OnboardingSample[]> {
   return recent;
 }
 
+/** The newest story in the topics picked during onboarding (any topic if none match). */
 export async function getOnboardingSample(): Promise<OnboardingSample | null> {
-  const stories = await recentStories();
-  return stories[0] ?? null;
+  const [stories, draft] = await Promise.all([recentStories(), loadDraft().catch(() => null)]);
+  const picked = new Set<string>(draft?.topics ?? []);
+  return stories.find((s) => picked.has(s.news_card_category)) ?? stories[0] ?? null;
 }
 
 export type ShowcaseItem =

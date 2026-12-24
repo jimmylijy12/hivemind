@@ -78,6 +78,17 @@ SOURCES = {
         "https://the-decoder.com/feed/",
         "https://huggingface.co/blog/feed.xml",                          # NEW: Hugging Face blog
     ],
+    # Added 2026-12-24 for the finer topics (key = suggested category only).
+    "security": [
+        "https://krebsonsecurity.com/feed/",
+        "https://feeds.feedburner.com/TheHackersNews",
+    ],
+    "dev": ["https://github.blog/feed/"],
+    "gadgets": [
+        "https://www.engadget.com/rss.xml",
+        "https://9to5mac.com/feed/",
+    ],
+    "science": ["https://spacenews.com/feed/"],
 }
 
 # Titles/URLs that are never news cards. Kept deliberately narrow: only patterns Claude rejected
@@ -90,7 +101,21 @@ NON_NEWS = re.compile(
 NON_NEWS_URL = re.compile(r"/(sponsored|partner-content|podcasts?|betting|deals|coupons)/", re.I)
 
 # Focus since 2026-12-24: tech and AI news only (the app pairs news with "Ideas", see ideas.py).
-CATEGORIES = ["tech", "ai"]
+# Finer topics since 2026-12-24 (users pick which ones they follow).
+CATEGORIES = ["ai", "chips", "gadgets", "software", "dev", "security", "startups", "bigtech", "science"]
+CATEGORY_GUIDE = (
+    '"ai": AI models, labs, AI products and AI policy. '
+    '"chips": semiconductors, chipmakers, GPUs, data-centre hardware, PCs and components. '
+    '"gadgets": phones, wearables, consumer devices, cars as gadgets, and games hardware. '
+    '"software": apps, operating systems, consumer and business software, streaming and social platforms as products. '
+    '"dev": programming, developer tools, open source, cloud infrastructure and engineering practice. '
+    '"security": hacks, breaches, vulnerabilities, privacy, surveillance and cybersecurity. '
+    '"startups": startups, funding rounds, venture capital, acquisitions of young companies, IPOs of tech companies. '
+    '"bigtech": the largest tech companies as businesses (earnings, strategy, leadership, layoffs), antitrust, regulation and tech policy. '
+    '"science": space, rockets and satellites, quantum, energy tech and other science-driven technology. '
+    "When a story fits several, pick the one a reader following only that topic would most want it in; "
+    'AI stories go in "ai" unless they are mainly about chips, security or regulation of a company.'
+)
 VALID_CATEGORIES = set(CATEGORIES)
 # Polls were removed from the app on 2026-12-24, so no questions are generated.
 PREDICTION_CATEGORIES = set()
@@ -347,6 +372,11 @@ def _unsplash_search(query):
     return response.json().get("results", [])
 
 
+UNSPLASH_TOPIC = {"ai": "artificial intelligence", "chips": "microchip", "gadgets": "smartphone",
+                  "software": "laptop screen", "dev": "programming code", "security": "cybersecurity",
+                  "startups": "startup office", "bigtech": "technology company", "science": "space rocket"}
+
+
 def fetch_unsplash_image(headline, category):
     """Unsplash API terms require hotlinking their image URL (not re-hosting it) and
     pinging the photo's download_location endpoint when it's used. So this URL is stored
@@ -355,7 +385,7 @@ def fetch_unsplash_image(headline, category):
         return None
     try:
         words = [w for w in tokenize(headline) if w not in STOPWORDS]
-        results = _unsplash_search(" ".join(words[:4])) or _unsplash_search(category)
+        results = _unsplash_search(" ".join(words[:4])) or _unsplash_search(UNSPLASH_TOPIC.get(category, "technology"))
         if not results:
             return None
         photo = results[0]
@@ -498,7 +528,7 @@ Rules:
 - Use ONLY facts stated in the provided material. Never add facts, numbers, names, or quotes that are not there.
 - headline: under 15 words, neutral tone, no clickbait.
 - body: 3-4 sentences, factual, no opinion.
-- category: the best fit from: {", ".join(CATEGORIES)}. "ai" covers AI models, labs, AI products, chips built for AI and AI policy; "tech" covers all other technology: Big Tech, software, gadgets, chips, security, startups, science and space technology.
+- category: the best fit from: {", ".join(CATEGORIES)}. {CATEGORY_GUIDE}
 
 Set skip to true (and leave the other text fields empty) if any of these apply:
 - lifestyle, food, celebrity gossip, or human-interest content (including film/TV trailers, reviews and anniversary retrospectives). Entertainment industry news (releases, box office, awards, deals, earnings) is fine.

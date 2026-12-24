@@ -18,7 +18,11 @@ export function fmtCount(n: number): string {
 }
 
 export function catLabel(cat: Category | string): string {
-  if (cat === 'ai') return 'AI';
+  const LABELS: Record<string, string> = {
+    ai: 'AI', chips: 'Chips', gadgets: 'Gadgets', software: 'Software', dev: 'Developers',
+    security: 'Security', startups: 'Startups', bigtech: 'Big Tech', science: 'Space & Science',
+  };
+  if (LABELS[cat]) return LABELS[cat];
   if (cat === 'finance') return 'Markets';
   if (cat === 'politics') return 'World';
   return cat.charAt(0).toUpperCase() + cat.slice(1);
