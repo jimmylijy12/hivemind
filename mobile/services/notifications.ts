@@ -67,7 +67,7 @@ export async function requestNotifications(): Promise<boolean> {
 }
 
 /**
- * Soft ask after the user's first vote: a plain alert explains the value first, and the
+ * Soft ask after the user finishes their first Idea: a plain alert explains the value first, and the
  * system prompt only appears if they say yes. iOS lets an app show its prompt once, so
  * spending it at a moment of engagement (not on first launch) gets far more opt-ins.
  */
@@ -77,7 +77,7 @@ export async function maybeAskForNotifications(): Promise<void> {
   await AsyncStorage.setItem(ASKED_KEY, '1');
   Alert.alert(
     'Want a nudge?',
-    'We can tell you how the hive voted, and remind you before your streak runs out. No spam.',
+    'Get the top tech story each morning, and a reminder before your streak runs out. No spam.',
     [
       { text: 'Not now', style: 'cancel' },
       { text: 'Turn on', onPress: () => { requestNotifications().catch(() => {}); } },
@@ -111,7 +111,7 @@ export async function scheduleDailyNotifications(streakCount: number, topHeadlin
         'streak',
         {
           title: streakCount >= 2 ? `🔥 Keep your ${streakCount}-day streak going` : '🔥 Start a streak',
-          body: 'A couple of stories and a vote keeps it alive.',
+          body: 'A couple of stories keeps it alive.',
           data: { url: '/' },
         },
         tomorrowAt(19)

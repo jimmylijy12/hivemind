@@ -2,27 +2,16 @@ import { ALL_CATEGORIES } from '../constants/categories';
 import { db } from './supabase';
 import { likeCounts, voteCounts } from './counts';
 import { assembleFeed } from '../lib/feed';
-import { Category, FeedCard, NewsCard, Prediction } from '../types';
+import { Category, FeedCard, NewsCard } from '../types';
 
 async function withPredictions(
-  client: ReturnType<typeof db>,
+  _client: ReturnType<typeof db>,
   news: NewsCard[],
   includeSponsored = false
 ): Promise<FeedCard[]> {
   if (news.length === 0) return [];
-  const newsIds = news.map((n) => n.id);
-  const { data: predData } = await client
-    .from('predictions')
-    .select('*')
-    .in('news_card_id', newsIds)
-    .eq('status', 'live')
-    .or(`resolves_at.is.null,resolves_at.gt.${new Date().toISOString()}`);
-  const predictions: Prediction[] = predData ?? [];
-  const newsMap = new Map(news.map((n) => [n.id, n]));
-  const predsWithNews = predictions
-    .map((p: any) => ({ ...p, news_card: newsMap.get(p.news_card_id)! }))
-    .filter((p) => p.news_card != null);
-  return assembleFeed(news, predsWithNews, Date.now(), { includeSponsored });
+  // Polls are off (lib/feed.ts SHOW_POLLS), so none are fetched.
+  return assembleFeed(news, [], Date.now(), { includeSponsored });
 }
 
 /**

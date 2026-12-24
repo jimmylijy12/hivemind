@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@clerk/clerk-expo';
 import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
+import { maybeAskForNotifications } from '../../services/notifications';
 import { Bookmark, Share2, ArrowRight, BookOpen, Cpu, Building2, Lightbulb, UserRound, ExternalLink } from 'lucide-react-native';
 import { Idea, IdeaKind } from '../../types';
 import { IDEA_KIND_LABEL, isIdeaSaved, saveIdea, unsaveIdea, markIdeaSeen } from '../../services/ideas';
@@ -65,8 +66,10 @@ function IdeaCard({ idea, topInset = 0, initialPage = 0 }: Props) {
       Haptics.selectionAsync();
       // Reading past the cover counts as seen, so the feed moves on to new ideas.
       if (p >= 1 && userId) markIdeaSeen(userId, idea.id).catch(() => {});
+      // Reaching the end of an Idea is the moment to offer notifications (asked once).
+      if (p === pages - 1) maybeAskForNotifications().catch(() => {});
     }
-  }, [page, width, userId, idea.id]);
+  }, [page, width, userId, idea.id, pages]);
 
   const goTo = (p: number) => scroller.current?.scrollTo({ x: p * width, animated: true });
 
