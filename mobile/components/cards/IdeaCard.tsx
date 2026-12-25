@@ -222,9 +222,16 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
           ))}
 
           {/* Why it matters */}
-          <View style={[styles.why, { backgroundColor: isDark ? 'rgba(247,178,59,0.10)' : 'rgba(245,165,36,0.12)', borderLeftColor: BRAND.honey }]}>
-            <Text style={[type.overline, { color: colors.brand, marginBottom: space.xs }]}>Why it matters today</Text>
+          {/* Editorial pull quote between two rules, like a magazine's closing line. */}
+          <View style={styles.why}>
+            <View style={[styles.whyRule, { backgroundColor: colors.border }]} />
+            <View style={styles.whyLabelRow}>
+              <View style={[styles.whyDot, { backgroundColor: BRAND.honey }]} />
+              <Text style={[type.overline, { color: muted }]}>Why it matters today</Text>
+              <View style={[styles.whyDot, { backgroundColor: BRAND.honey }]} />
+            </View>
             <Text maxFontSizeMultiplier={1.3} style={[styles.whyText, { color: ink }]}>{idea.why_today}</Text>
+            <View style={[styles.whyRule, { backgroundColor: colors.border }]} />
           </View>
 
           <View style={styles.actions}>
@@ -251,6 +258,8 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
         </View>
       </ScrollView>
 
+      {/* Once past the photo, a solid strip keeps text from running under the status bar. */}
+      {(progress > 0.02 || !cover) && <View style={[styles.statusShade, { height: insets.top, backgroundColor: colors.bg }]} pointerEvents="none" />}
       {/* Reading progress */}
       <View style={[styles.progressTrack, { top: insets.top, backgroundColor: cover && progress < 0.02 ? 'rgba(255,255,255,0.2)' : colors.border }]} pointerEvents="none">
         <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: BRAND.honey }]} />
@@ -281,11 +290,15 @@ const styles = StyleSheet.create({
   sectionBody: { fontSize: 17.5, lineHeight: 28 },
   figure: { gap: 6, marginTop: space.lg },
   figureImage: { width: '100%', borderRadius: radius.lg },
-  why: { borderLeftWidth: 3, borderRadius: radius.md, padding: space.lg, marginTop: space.sm },
-  whyText: { fontFamily: fonts.serifMedium, fontSize: 20, lineHeight: 28, letterSpacing: -0.2 },
+  why: { marginTop: space.lg, alignItems: 'center' },
+  whyRule: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth },
+  whyLabelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xl },
+  whyDot: { width: 4, height: 4, borderRadius: 2 },
+  whyText: { fontFamily: fonts.serifItalic, fontSize: 22, lineHeight: 31, letterSpacing: -0.2, textAlign: 'center', marginTop: space.md, marginBottom: space.xl, paddingHorizontal: space.sm },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xl },
   actionBtn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.lg, paddingVertical: 12, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   source: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
+  statusShade: { position: 'absolute', top: 0, left: 0, right: 0 },
   progressTrack: { position: 'absolute', left: 0, right: 0, height: 3 },
   progressFill: { height: 3 },
 });

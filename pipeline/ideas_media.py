@@ -110,7 +110,13 @@ PICK_SCHEMA = {
 
 
 def _store_image(slug, name, url):
-    r = requests.get(url, headers=HEADERS, timeout=30)
+    # Wikimedia rate-limits fast downloads (429): pace them and back off.
+    for attempt in range(5):
+        time.sleep(2.0)
+        r = requests.get(url, headers=HEADERS, timeout=30)
+        if r.status_code != 429:
+            break
+        time.sleep(20 * (attempt + 1))
     r.raise_for_status()
     img = Image.open(io.BytesIO(r.content)).convert("RGB")
     img.thumbnail((1200, 1200))
@@ -223,6 +229,16 @@ def run(ideas, force=False):
 
 if __name__ == "__main__":
     q = supabase.table("ideas").select("slug, title, cards, sources, why_today").eq("status", "published")
-    if "--only" in sys.argv:
-        q = q.eq("slug", sys.argv[sys.argv.index("--only") + 1])
-    run(q.execute().data, force="--force" in sys.argv)
+    if "--only" in sys.argv:  # one slug or a comma-separated list
+        q = q.in_("slug", sys.argv[sys.argv.index("--only") + 1].split(","))
+    rows = q.execute().data
+    if "--images-only" in sys.argv:  # redo pictures, keep the narration
+        count = lambda cards: sum("image" in c for c in cards) + any("cover" in c for c in cards)
+        before = {r["slug"]: count(r["cards"]) for r in rows}
+        for slug, cards in add_images(rows).items():
+            if count(cards) >= before[slug]:  # never end up with fewer pictures than before
+                supabase.table("ideas").update({"cards": cards}).eq("slug", slug).execute()
+            else:
+                log(f"  {slug}: kept the old pictures ({before[slug]} > {count(cards)})")
+    else:
+        run(rows, force="--force" in sys.argv)
