@@ -236,10 +236,16 @@ export default function FeedScreen() {
       await prefetchEngagement(token, uid, batch);
       if (activeTabRef.current !== tab) return;
       // For You mixes in an Idea after every 3 stories (unseen ideas first).
+      let leadIdeas: FeedCard[] = [];
       if (tab === 'all') {
         const slots = Math.floor(batch.length / IDEA_EVERY) || (batch.length === 0 ? 3 : 1);
-        const ideas = await pickFeedIdeas(token, uid, slots, feedIdeaIds.current);
+        // Out of new stories: lead with a few unread Ideas before the stories they've seen.
+        const ideas = await pickFeedIdeas(token, uid, looped ? Math.max(slots, 3) : slots, feedIdeaIds.current);
         ideas.forEach((i) => feedIdeaIds.current.add(i.id));
+        if (looped && ideas.length) {
+          leadIdeas = ideas.slice(0, 3).map((i) => ({ type: 'idea', data: i } as FeedCard));
+          ideas.splice(0, 3);
+        }
         if (ideas.length) {
           const mixed: FeedCard[] = [];
           let k = 0;
@@ -252,7 +258,7 @@ export default function FeedScreen() {
         }
       }
       if (activeTabRef.current !== tab) return;
-      if (looped && batch.length > 0) {
+      if (looped && (batch.length > 0 || leadIdeas.length > 0)) {
         // Tell people they're now seeing stories they've read before.
         const where = tab === 'all' ? 'For You' : catLabel(tab);
         batch = [
@@ -262,9 +268,12 @@ export default function FeedScreen() {
               id: `caughtup-${tab}-${Date.now()}`,
               emoji: '✅',
               title: 'You’re all caught up',
-              body: `You’ve seen every new story in ${where}. Keep swiping for earlier ones, or pull down later for fresh news.`,
+              body: leadIdeas.length
+                ? `You’ve seen every new story in ${where}. Swipe for a few Ideas, then earlier stories. Pull down later for fresh news.`
+                : `You’ve seen every new story in ${where}. Keep swiping for earlier ones, or pull down later for fresh news.`,
             },
           },
+          ...leadIdeas,
           ...batch,
         ];
       }
@@ -645,7 +654,7 @@ export default function FeedScreen() {
                         movePill(index, false);
                       }
                     }}
-                    style={styles.tab}
+                    style={[styles.tab, activeTab !== key && styles.tabIdle]}
                     activeOpacity={0.75}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: activeTab === key }}
@@ -749,6 +758,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
+  },
+  // Inactive tabs sit on a soft dark pill so the white label reads over light cards too.
+  tabIdle: {
+    backgroundColor: 'rgba(0,0,0,0.28)',
   },
   tabLabel: {
     fontSize: 15,
