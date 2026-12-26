@@ -7,6 +7,8 @@ import { ChevronLeft, ArrowLeft } from 'lucide-react-native';
 import Thumb from '../components/Thumb';
 import { useTheme } from '../theme';
 import { NewsCard, Idea } from '../types';
+import { Image } from 'expo-image';
+import { coverOf } from '../components/cards/IdeaCard';
 import { getSavedIdeas, IDEA_KIND_LABEL } from '../services/ideas';
 import { useFocusEffect } from 'expo-router';
 import { fonts, radius } from '../constants/design';
@@ -143,8 +145,11 @@ export default function SavedScreen() {
             contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 10 }}
             renderItem={({ item }) => (
               <TouchableOpacity onPress={() => router.push({ pathname: '/idea', params: { id: item.id } })} activeOpacity={0.85} style={[styles.ideaRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Text style={[styles.ideaKind, { color: colors.brand }]}>{IDEA_KIND_LABEL[item.kind].toUpperCase()}</Text>
-                <Text style={[styles.ideaTitle, { color: colors.text }]} numberOfLines={3}>{item.title}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.ideaKind, { color: colors.brand }]}>{IDEA_KIND_LABEL[item.kind].toUpperCase()}</Text>
+                  <Text style={[styles.ideaTitle, { color: colors.text }]} numberOfLines={3}>{item.title}</Text>
+                </View>
+                {coverOf(item) && <Image source={{ uri: coverOf(item)!.url }} style={styles.ideaThumb} contentFit="cover" transition={150} />}
               </TouchableOpacity>
             )}
           />
@@ -216,7 +221,8 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
   segBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
   segText: { fontSize: 13, fontWeight: '600' },
-  ideaRow: { padding: 14, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, gap: 4 },
+  ideaRow: { padding: 14, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  ideaThumb: { width: 64, height: 64, borderRadius: 10 },
   ideaKind: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
   ideaTitle: { fontFamily: fonts.serifSemiBold, fontSize: 19, lineHeight: 24 },
   cell: { width: ITEM_SIZE },

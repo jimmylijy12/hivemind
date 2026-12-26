@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import OnboardingShell from '../../components/onboarding/OnboardingShell';
 import { getAllIdeas, IDEA_KIND_LABEL } from '../../services/ideas';
-import { KIND_ICON } from '../../components/cards/IdeaCard';
+import { KIND_ICON, coverOf } from '../../components/cards/IdeaCard';
+import { Image } from 'expo-image';
 import { Idea } from '../../types';
 import { fonts, radius, space, type } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
@@ -18,8 +19,8 @@ export default function IdeaStepScreen() {
 
   useEffect(() => {
     getAllIdeas().then((all) => {
-      // Company stories and history make the best first impression.
-      const pick = all.find((i) => i.kind === 'company') ?? all.find((i) => i.kind === 'history') ?? all[0];
+      // The library is ranked best-known first: show the top one with a photo.
+      const pick = all.find((i) => coverOf(i)) ?? all[0];
       setIdea(pick ?? null);
     }).catch(() => setIdea(null));
   }, []);
@@ -45,6 +46,9 @@ export default function IdeaStepScreen() {
         <View style={styles.loading}><ActivityIndicator color={colors.muted} /></View>
       ) : (
         <Animated.View entering={FadeInDown.duration(400)} style={[styles.card, { backgroundColor: '#1C1917' }]}>
+          {coverOf(idea) && (
+            <Image source={{ uri: coverOf(idea)!.url }} style={styles.photo} contentFit="cover" transition={250} accessibilityIgnoresInvertColors />
+          )}
           <View style={styles.kindRow}>
             {Icon && <Icon size={14} color={BRAND.honey} strokeWidth={2.2} />}
             <Text style={[type.overline, { color: BRAND.honey }]}>Idea · {IDEA_KIND_LABEL[idea.kind]}</Text>
@@ -58,7 +62,7 @@ export default function IdeaStepScreen() {
             </View>
           ))}
           <Text style={[type.caption, { color: 'rgba(255,255,255,0.55)' }]}>
-            + {idea.cards.length - 2} more cards, why it matters today, and the sources
+            + {idea.cards.length - 2} more sections with pictures, a narration, and the sources
           </Text>
         </Animated.View>
       )}
@@ -68,7 +72,8 @@ export default function IdeaStepScreen() {
 
 const styles = StyleSheet.create({
   loading: { height: 360, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: radius.xl, padding: space.lg, gap: space.xs },
+  card: { borderRadius: radius.xl, padding: space.lg, gap: space.xs, overflow: 'hidden' },
+  photo: { height: 180, marginTop: -space.lg, marginHorizontal: -space.lg, marginBottom: space.sm },
   kindRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontFamily: fonts.serifBold, fontSize: 26, lineHeight: 32, letterSpacing: -0.4, color: '#FFFFFF', marginTop: space.xs },
   rule: { width: 40, height: 3, borderRadius: 2, backgroundColor: BRAND.honey, marginVertical: space.sm },
