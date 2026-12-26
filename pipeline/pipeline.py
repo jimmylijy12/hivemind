@@ -64,7 +64,8 @@ SOURCES = {
         "https://techcrunch.com/feed/",
         "https://www.theverge.com/rss/index.xml",
         "https://arstechnica.com/feed/",
-        "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=10416",
+        # Removed 2026-12-27: CNA category 10416 is its general Singapore section (fires, flights,
+        # human interest), not tech; Claude skipped nearly every item after paying to read it.
         "https://www.wired.com/feed/rss",
         "https://www.theregister.com/headlines.atom",
         "https://www.cnbc.com/id/19854910/device/rss/rss.html",          # CNBC Technology
@@ -97,7 +98,12 @@ NON_NEWS = re.compile(
     r"\b(sponsored|advertorial|paid (post|content)|partner content|podcast|where to (watch|stream)"
     r"|how to watch|betting (guide|sites|odds)|best .{0,30}(sites|apps) (for|to)|promo code"
     r"|on this day|advent calendar|gift guide|deals? of the day|crossword|wordle|horoscope)\b"
-    r"|^papers:|\bcartoon$", re.I)
+    r"|^papers:|\bcartoon$"
+    # Added 2026-12-27 from run logs (Claude skipped every one): product reviews, discounts,
+    # buying guides and numbered tips lists.
+    r"|\breview: |\b\d+% off\b|\$\d+ off\b|\d+ percent off\b|\btech deals\b"
+    r"|^\d+ best |^the best .{0,40}(deals|gifts|to buy)|\bbest .{0,40}\(20\d\d\)"
+    r"|^\d+ (ways|tips|things|reasons|downsides|tricks)\b", re.I)
 NON_NEWS_URL = re.compile(r"/(sponsored|partner-content|podcasts?|betting|deals|coupons)/", re.I)
 
 # Focus since 2026-12-24: tech and AI news only (the app pairs news with "Ideas", see ideas.py).
