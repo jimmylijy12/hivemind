@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, FadeIn } from 'react-native-reanimated';
 import { getShowcase, ShowcaseItem } from '../../services/onboardingSample';
 import { IDEA_KIND_LABEL } from '../../services/ideas';
+import { coverOf } from '../cards/IdeaCard';
 import { catLabel, displaySource } from '../../lib/format';
 import { fonts, radius, space, type } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
@@ -32,6 +33,12 @@ function StackCard({ item, slot }: { item: ShowcaseItem; slot: number }) {
     const { idea } = item;
     return (
       <Animated.View style={[styles.card, styles.ideaCard, style]} pointerEvents="none">
+        {coverOf(idea) && (
+          <>
+            <Image source={{ uri: coverOf(idea)!.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+            <LinearGradient colors={['rgba(28,25,23,0.2)', 'rgba(28,25,23,0.55)', 'rgba(28,25,23,0.95)']} locations={[0, 0.4, 0.85]} style={StyleSheet.absoluteFill} />
+          </>
+        )}
         <Text style={[type.overline, { color: BRAND.honey }]}>Idea · {IDEA_KIND_LABEL[idea.kind]}</Text>
         <Text style={styles.ideaTitle} numberOfLines={4}>{idea.title}</Text>
         <View style={styles.ideaRule} />
@@ -119,7 +126,7 @@ const styles = StyleSheet.create({
   },
   cardText: { flex: 1, justifyContent: 'flex-end', padding: space.lg, gap: space.xs },
   cat: { color: 'rgba(255,255,255,0.8)' },
-  ideaCard: { backgroundColor: '#1C1917', padding: space.lg, justifyContent: 'center' },
+  ideaCard: { backgroundColor: '#1C1917', padding: space.lg, justifyContent: 'flex-end' },
   ideaTitle: { fontFamily: fonts.serifBold, fontSize: 28, lineHeight: 34, letterSpacing: -0.5, color: '#FFFFFF', marginTop: space.sm },
   ideaRule: { width: 40, height: 3, borderRadius: 2, backgroundColor: BRAND.honey, marginVertical: space.md },
   ideaLead: { color: 'rgba(255,255,255,0.78)' },

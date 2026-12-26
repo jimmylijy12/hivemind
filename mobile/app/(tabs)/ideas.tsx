@@ -5,10 +5,11 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Bookmark } from 'lucide-react-native';
 import { Idea, IdeaKind } from '../../types';
 import { getAllIdeas, getSeenIdeaIds, IDEA_KINDS, IDEA_KIND_LABEL } from '../../services/ideas';
-import { KIND_ICON } from '../../components/cards/IdeaCard';
+import { KIND_ICON, coverOf } from '../../components/cards/IdeaCard';
 import { fonts, radius, space, type, TAB_BAR_HEIGHT } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
 import { useTabEntranceAnimation } from './_layout';
@@ -37,10 +38,14 @@ export default function IdeasScreen() {
     if (userId) getSeenIdeaIds(userId).then(setSeen);
   }, [userId]));
 
-  const shown = useMemo(
+  const filtered = useMemo(
     () => (ideas ?? []).filter((i) => filter === 'all' || i.kind === filter),
     [ideas, filter],
   );
+  // The top pick: the best-ranked unread Idea with a photo, shown large above the list.
+  const featured = useMemo(() => filtered.find((i) => !seen.has(i.id) && coverOf(i)) ?? null, [filtered, seen]);
+  const shown = useMemo(() => filtered.filter((i) => i !== featured), [filtered, featured]);
+  const open = (id: string) => { Haptics.selectionAsync(); router.push({ pathname: '/idea', params: { id } }); };
   const kinds = useMemo(() => IDEA_KINDS.filter((k) => (ideas ?? []).some((i) => i.kind === k)), [ideas]);
 
   const chipBg = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
@@ -75,16 +80,43 @@ export default function IdeasScreen() {
           <Text style={[type.label, { color: colors.text }]}>Saved</Text>
         </Pressable>
       </ScrollView>
+      {featured && (() => {
+        const Icon = KIND_ICON[featured.kind];
+        return (
+          <Pressable
+            onPress={() => open(featured.id)}
+            style={({ pressed }) => [styles.hero, { opacity: pressed ? 0.9 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Top pick. ${IDEA_KIND_LABEL[featured.kind]}: ${featured.title}`}
+          >
+            <Image source={{ uri: coverOf(featured)!.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+            <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.88)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
+            <View style={styles.heroBadge}>
+              <Text style={[type.overline, { color: BRAND.onHoney }]}>Top pick</Text>
+            </View>
+            <View style={styles.heroText}>
+              <View style={styles.rowTop}>
+                <Icon size={14} color={BRAND.honey} strokeWidth={2.2} />
+                <Text style={[type.overline, { color: BRAND.honey }]}>{IDEA_KIND_LABEL[featured.kind]} · {featured.read_minutes} min</Text>
+              </View>
+              <Text style={styles.heroTitle} numberOfLines={3}>{featured.title}</Text>
+            </View>
+          </Pressable>
+        );
+      })()}
+      {featured && shown.length > 0 && (
+        <Text style={[type.overline, styles.moreLabel, { color: colors.muted }]}>More ideas</Text>
+      )}
     </View>
   );
 
   const renderItem = ({ item }: { item: Idea }) => {
     const Icon = KIND_ICON[item.kind];
     const read = seen.has(item.id);
-    const thumb = item.cards[0]?.cover?.url ?? item.cards.find((c) => c.image)?.image?.url;
+    const thumb = coverOf(item)?.url;
     return (
       <Pressable
-        onPress={() => router.push({ pathname: '/idea', params: { id: item.id } })}
+        onPress={() => open(item.id)}
         style={({ pressed }) => [styles.row, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.85 : 1 }]}
         accessibilityRole="button"
         accessibilityLabel={`${IDEA_KIND_LABEL[item.kind]}: ${item.title}${read ? ', read' : ''}`}
@@ -138,5 +170,10 @@ const styles = StyleSheet.create({
   rowMain: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   thumb: { width: 84, height: 84, borderRadius: radius.md },
   rowTitle: { fontFamily: fonts.serifSemiBold, fontSize: 20, lineHeight: 25, letterSpacing: -0.2 },
+  hero: { marginHorizontal: 18, marginBottom: space.lg, height: 300, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: '#1C1917' },
+  heroBadge: { position: 'absolute', top: space.md, left: space.md, backgroundColor: BRAND.honey, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
+  heroText: { position: 'absolute', left: space.lg, right: space.lg, bottom: space.lg, gap: 6 },
+  heroTitle: { fontFamily: fonts.serifBold, fontSize: 26, lineHeight: 31, letterSpacing: -0.4, color: '#FFFFFF' },
+  moreLabel: { marginHorizontal: 18, marginBottom: space.sm },
   empty: { textAlign: 'center', marginTop: space.xxxl, paddingHorizontal: space.xl },
 });

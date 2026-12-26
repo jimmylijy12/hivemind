@@ -67,7 +67,10 @@ export type ShowcaseItem =
 
 /** Welcome screen stack: today's stories with an Idea after every two. */
 export async function getShowcase(limit = 6): Promise<ShowcaseItem[]> {
-  const [stories, ideas] = await Promise.all([recentStories(), getAllIdeas().catch(() => [] as Idea[])]);
+  const [stories, all] = await Promise.all([recentStories(), getAllIdeas().catch(() => [] as Idea[])]);
+  // Best-ranked Ideas with a photo first (the library is already sorted by score).
+  const hasPhoto = (i: Idea) => !!(i.cards[0]?.cover ?? i.cards.find((c) => c.image));
+  const ideas = [...all.filter(hasPhoto), ...all.filter((i) => !hasPhoto(i))];
   const out: ShowcaseItem[] = [];
   let s = 0, k = 0;
   while (out.length < limit && (s < stories.length || k < ideas.length)) {
