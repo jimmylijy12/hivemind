@@ -1,5 +1,5 @@
 import React, { memo, useContext, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Share, useWindowDimensions, Pressable, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { View, Text, StyleSheet, Share, useWindowDimensions, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
@@ -7,6 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { useAnimatedStyle, useSharedValue, runOnJS, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { Bookmark, Share2, ArrowRight, BookOpen, Cpu, Building2, Lightbulb, UserRound, ExternalLink, Headphones, Pause } from 'lucide-react-native';
 import { maybeAskForNotifications } from '../../services/notifications';
 import { ideaAudio, useIdeaAudio } from '../../services/ideaAudio';
@@ -117,7 +118,6 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
   const { width } = useWindowDimensions();
   const { getToken, userId } = useAuth();
   const [saved, setSaved] = useState(false);
-  const [progress, setProgress] = useState(0);
   const marked = useRef(false);
   const asked = useRef(false);
   const cover = coverOf(idea);
@@ -138,16 +138,27 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
   }, [idea.id, userId]);
   useEffect(() => () => { ideaAudio.stopIf(idea.slug); }, [idea.slug]);
 
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const max = Math.max(1, contentSize.height - layoutMeasurement.height);
-    const p = Math.min(1, Math.max(0, contentOffset.y / max));
-    setProgress(p);
+  // Scroll position lives on the UI thread: the progress bar and status shade update
+  // without re-rendering the article. JS only hears about the two reading milestones.
+  const progress = useSharedValue(0);
+  const onMilestone = (p: number) => {
     // Reading a third counts as seen (the feed then moves on to other Ideas).
     if (p > 0.33 && !marked.current && userId) { marked.current = true; markIdeaSeen(userId, idea.id).catch(() => {}); }
     // Finishing an Idea is the moment to offer notifications (asked once, ever).
     if (p > 0.97 && !asked.current) { asked.current = true; maybeAskForNotifications().catch(() => {}); }
   };
+  const fired = useSharedValue(0); // 0 none, 1 third, 2 end
+  const onScroll = useAnimatedScrollHandler((e) => {
+    const max = Math.max(1, e.contentSize.height - e.layoutMeasurement.height);
+    const p = Math.min(1, Math.max(0, e.contentOffset.y / max));
+    progress.value = p;
+    const step = p > 0.97 ? 2 : p > 0.33 ? 1 : 0;
+    if (step > fired.value) { fired.value = step; runOnJS(onMilestone)(p); }
+  });
+  const hasCover = !!cover;
+  const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
+  const trackStyle = useAnimatedStyle(() => ({ opacity: hasCover && progress.value < 0.02 ? 0.35 : 1 }));
+  const shadeStyle = useAnimatedStyle(() => ({ opacity: !hasCover || progress.value > 0.02 ? 1 : 0 }));
 
   const toggleSave = async () => {
     if (!userId) return;
@@ -168,7 +179,7 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView onScroll={onScroll} scrollEventThrottle={32} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
+      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + space.xxxl }}>
         {/* Header: photo with the title over it, or type on paper without one. */}
         {cover ? (
           <View style={{ height: heroH, backgroundColor: '#1C1917' }}>
@@ -256,14 +267,14 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
             Written by AI from the sources above and fact-checked against them. Pictures from Wikimedia Commons, credited under each one.
           </Text>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Once past the photo, a solid strip keeps text from running under the status bar. */}
-      {(progress > 0.02 || !cover) && <View style={[styles.statusShade, { height: insets.top, backgroundColor: colors.bg }]} pointerEvents="none" />}
+      <Animated.View style={[styles.statusShade, { height: insets.top, backgroundColor: colors.bg }, shadeStyle]} pointerEvents="none" />
       {/* Reading progress */}
-      <View style={[styles.progressTrack, { top: insets.top, backgroundColor: cover && progress < 0.02 ? 'rgba(255,255,255,0.2)' : colors.border }]} pointerEvents="none">
-        <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: BRAND.honey }]} />
-      </View>
+      <Animated.View style={[styles.progressTrack, { top: insets.top, backgroundColor: colors.border }, trackStyle]} pointerEvents="none">
+        <Animated.View style={[styles.progressFill, { backgroundColor: BRAND.honey }, fillStyle]} />
+      </Animated.View>
     </View>
   );
 }
@@ -300,5 +311,5 @@ const styles = StyleSheet.create({
   source: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
   statusShade: { position: 'absolute', top: 0, left: 0, right: 0 },
   progressTrack: { position: 'absolute', left: 0, right: 0, height: 3 },
-  progressFill: { height: 3 },
+  progressFill: { height: 3, width: '100%', transformOrigin: 'left' },
 });
