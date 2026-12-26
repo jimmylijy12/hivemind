@@ -23,7 +23,7 @@ import CombinedCard from '../../components/cards/CombinedCard';
 import { ALL_CATEGORIES, TECH_SUBTOPICS } from '../../constants/categories';
 import NewsCard from '../../components/cards/NewsCard';
 import IdeaCard from '../../components/cards/IdeaCard';
-import { pickFeedIdeas } from '../../services/ideas';
+import { pickFeedIdeas, markIdeaSeen } from '../../services/ideas';
 
 const IDEA_EVERY = 3; // one Idea after every 3 stories on For You
 
@@ -185,6 +185,8 @@ export default function FeedScreen() {
         : item.type === 'news' ? item.data.id
         : null;
       const uid = userIdRef.current;
+      // An Idea whose cover was on screen counts as seen, so the feed moves on to others.
+      if (item.type === 'idea' && uid) markIdeaSeen(uid, item.data.id).catch(() => {});
       if (cardId && uid) {
         getTokenRef.current({ template: 'supabase' })
           .then((tok) => recordCardSeen(tok, uid, cardId))
