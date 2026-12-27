@@ -204,7 +204,7 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
               <Text style={[type.overline, { color: colors.brand }]}>Idea · {IDEA_KIND_LABEL[idea.kind]} · {idea.read_minutes} min</Text>
             </View>
             <Text maxFontSizeMultiplier={1.2} style={[styles.articleTitle, { color: ink }]} accessibilityRole="header">{idea.title}</Text>
-            <View style={styles.heroFoot}><ListenButton slug={idea.slug} onDark={false} /></View>
+            <View style={styles.heroFoot}><ListenButton slug={idea.slug} onDark={isDark} /></View>
           </View>
         )}
 
