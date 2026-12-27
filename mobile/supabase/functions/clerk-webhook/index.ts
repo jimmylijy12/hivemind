@@ -24,7 +24,8 @@ const CLERK_SECRET_KEY = Deno.env.get('CLERK_SECRET_KEY');
 // deleteUserData, so deletion also happens if the app never got the chance).
 const USER_TABLES = [
   'comments', 'likes', 'bookmarks', 'user_responses', 'card_history',
-  'user_interests', 'streak_days', 'feedback', 'story_questions', 'profiles',
+  'user_interests', 'streak_days', 'feedback', 'story_questions', 'idea_saves', 'idea_likes',
+  'profiles',
 ];
 
 const text = (body: string, status = 200) => new Response(body, { status });
