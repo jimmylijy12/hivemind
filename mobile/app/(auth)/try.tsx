@@ -36,7 +36,7 @@ export default function IdeaStepScreen() {
       step={3}
       total={5}
       title="Plus ideas worth keeping"
-      subtitle="Short stories on tech history, how things work and the companies behind them. Swipe through in two minutes."
+      subtitle="Short stories on tech history, how things work and the companies behind them. Each one takes about two minutes to read."
       cta="Continue"
       ctaDisabled={!idea}
       onCta={() => router.push('/(auth)/tour')}
