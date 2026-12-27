@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, Animated, RefreshControl, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, Pressable, Animated, RefreshControl, ScrollView, TextInput, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Bookmark } from 'lucide-react-native';
+import { Bookmark, Search, X } from 'lucide-react-native';
 import { Idea, IdeaKind } from '../../types';
 import { getAllIdeas, getSeenIdeaIds, IDEA_KINDS, IDEA_KIND_LABEL } from '../../services/ideas';
 import { KIND_ICON, coverOf } from '../../components/cards/IdeaCard';
@@ -26,6 +26,7 @@ export default function IdeasScreen() {
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<Filter>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async (fresh = false) => {
     const token = await getToken({ template: 'supabase' }).catch(() => null);
@@ -38,12 +39,22 @@ export default function IdeasScreen() {
     if (userId) getSeenIdeaIds(userId).then(setSeen);
   }, [userId]));
 
-  const filtered = useMemo(
-    () => (ideas ?? []).filter((i) => filter === 'all' || i.kind === filter),
-    [ideas, filter],
-  );
-  // The top pick: the best-ranked unread Idea with a photo, shown large above the list.
-  const featured = useMemo(() => filtered.find((i) => !seen.has(i.id) && coverOf(i)) ?? null, [filtered, seen]);
+  const q = query.trim().toLowerCase();
+  const filtered = useMemo(() => {
+    const byKind = (ideas ?? []).filter((i) => filter === 'all' || i.kind === filter);
+    if (!q) return byKind;
+    // Every word must appear somewhere; title matches rank above matches in the text.
+    const words = q.split(/\s+/).filter(Boolean);
+    const scored = byKind.map((i) => {
+      const title = i.title.toLowerCase();
+      const rest = [...(i.keywords ?? []), ...i.cards.map((c) => `${c.heading} ${c.body}`), i.why_today].join(' ').toLowerCase();
+      if (!words.every((w) => title.includes(w) || rest.includes(w))) return null;
+      return { i, s: words.filter((w) => title.includes(w)).length };
+    }).filter(Boolean) as { i: Idea; s: number }[];
+    return scored.sort((a, b) => b.s - a.s).map((x) => x.i); // stable: keeps score order within ties
+  }, [ideas, filter, q]);
+  // The top pick: the best-ranked unread Idea with a photo, shown large above the list (not while searching).
+  const featured = useMemo(() => (q ? null : filtered.find((i) => !seen.has(i.id) && coverOf(i)) ?? null), [filtered, seen, q]);
   const shown = useMemo(() => filtered.filter((i) => i !== featured), [filtered, featured]);
   const open = (id: string) => { Haptics.selectionAsync(); router.push({ pathname: '/idea', params: { id } }); };
   const kinds = useMemo(() => IDEA_KINDS.filter((k) => (ideas ?? []).some((i) => i.kind === k)), [ideas]);
@@ -57,6 +68,25 @@ export default function IdeasScreen() {
         <Text style={[styles.subtitle, { color: colors.muted }]}>
           Short stories on tech history, how things work and the companies behind them
         </Text>
+      </View>
+      <View style={[styles.search, { backgroundColor: chipBg }]}>
+        <Search size={16} color={colors.muted} strokeWidth={2.2} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search ideas: Apple, chips, the internet…"
+          placeholderTextColor={colors.muted}
+          style={[styles.searchInput, { color: colors.text }]}
+          returnKeyType="search"
+          autoCorrect={false}
+          clearButtonMode="never"
+          accessibilityLabel="Search ideas"
+        />
+        {query.length > 0 && (
+          <Pressable onPress={() => { setQuery(''); Keyboard.dismiss(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+            <X size={16} color={colors.muted} strokeWidth={2.2} />
+          </Pressable>
+        )}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {(['all', ...kinds] as Filter[]).map((k) => {
@@ -147,9 +177,11 @@ export default function IdeasScreen() {
         keyExtractor={(i) => i.id}
         renderItem={renderItem}
         ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={
           <Text style={[type.bodySm, styles.empty, { color: colors.muted }]}>
-            {ideas === null ? 'Loading ideas…' : 'New ideas are on the way. Check back soon.'}
+            {ideas === null ? 'Loading ideas…' : q ? `No ideas match "${query.trim()}". Try another word.` : 'New ideas are on the way. Check back soon.'}
           </Text>
         }
         contentContainerStyle={{ paddingBottom: insets.bottom + TAB_BAR_HEIGHT + space.xl }}
@@ -163,6 +195,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   headerWrap: { paddingHorizontal: 18, paddingTop: 28, paddingBottom: space.sm },
   subtitle: { fontSize: 14, lineHeight: 20 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginHorizontal: 18, marginBottom: space.sm, paddingHorizontal: 12, height: 42, borderRadius: radius.md },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
   chips: { paddingHorizontal: 18, gap: space.xs, paddingBottom: space.md },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill },
   savedChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth },

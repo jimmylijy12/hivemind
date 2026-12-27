@@ -8,11 +8,13 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useSharedValue, runOnJS, useAnimatedScrollHandler } from 'react-native-reanimated';
-import { Bookmark, Share2, ArrowRight, BookOpen, Cpu, Building2, Lightbulb, UserRound, ExternalLink, Headphones, Pause } from 'lucide-react-native';
+import { Bookmark, Heart, Share2, ArrowRight, BookOpen, Cpu, Building2, Lightbulb, UserRound, ExternalLink, Headphones, Pause } from 'lucide-react-native';
 import { maybeAskForNotifications } from '../../services/notifications';
 import { ideaAudio, useIdeaAudio } from '../../services/ideaAudio';
 import { Idea, IdeaImage, IdeaKind } from '../../types';
 import { IDEA_KIND_LABEL, isIdeaSaved, saveIdea, unsaveIdea, markIdeaSeen } from '../../services/ideas';
+import { getIdeaLikeCount, isIdeaLiked, likeIdea, unlikeIdea } from '../../services/ideaLikes';
+import { fmtCount } from '../../lib/format';
 import { fonts, radius, space, type } from '../../constants/design';
 import { BRAND, useTheme } from '../../theme';
 import PressableScale from '../ui/PressableScale';
@@ -118,6 +120,8 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
   const { width } = useWindowDimensions();
   const { getToken, userId } = useAuth();
   const [saved, setSaved] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [likes, setLikes] = useState(0);
   const marked = useRef(false);
   const asked = useRef(false);
   const cover = coverOf(idea);
@@ -134,8 +138,17 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
       .then((t) => isIdeaSaved(t, userId, idea.id))
       .then((s) => { if (live) setSaved(s); })
       .catch(() => {});
+    getToken({ template: 'supabase' })
+      .then((t) => isIdeaLiked(t, userId, idea.id))
+      .then((l) => { if (live) setLiked(l); })
+      .catch(() => {});
     return () => { live = false; };
   }, [idea.id, userId]);
+  useEffect(() => {
+    let live = true;
+    getIdeaLikeCount(idea.id).then((n) => { if (live) setLikes(n); }).catch(() => {});
+    return () => { live = false; };
+  }, [idea.id]);
   useEffect(() => () => { ideaAudio.stopIf(idea.slug); }, [idea.slug]);
 
   // Scroll position lives on the UI thread: the progress bar and status shade update
@@ -172,6 +185,20 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
       setSaved(!next);
     }
   };
+  const toggleLike = async () => {
+    if (!userId) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const next = !liked;
+    setLiked(next);
+    setLikes((n) => Math.max(0, n + (next ? 1 : -1)));
+    try {
+      const t = await getToken({ template: 'supabase' });
+      await (next ? likeIdea(t, userId, idea.id) : unlikeIdea(t, userId, idea.id));
+    } catch {
+      setLiked(!next);
+      setLikes((n) => Math.max(0, n + (next ? -1 : 1)));
+    }
+  };
   const share = () => {
     const first = idea.cards[0];
     Share.share({ message: `${idea.title}\n\n${first ? `${first.body}\n\n` : ''}Read the rest on HiveMind` }).catch(() => {});
@@ -193,6 +220,13 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
               <Text maxFontSizeMultiplier={1.2} style={[styles.articleTitle, { color: '#FFFFFF' }]} accessibilityRole="header">{idea.title}</Text>
               <View style={styles.heroFoot}>
                 <ListenButton slug={idea.slug} onDark />
+                <View style={{ flex: 1 }} />
+                <PressableScale onPress={toggleLike} style={styles.heroIcon} accessibilityRole="button" accessibilityState={{ selected: liked }} accessibilityLabel={liked ? 'Liked' : 'Like idea'}>
+                  <Heart size={20} color={liked ? '#FF3B5C' : '#FFFFFF'} fill={liked ? '#FF3B5C' : 'transparent'} strokeWidth={2} />
+                </PressableScale>
+                <PressableScale onPress={toggleSave} style={styles.heroIcon} accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? 'Saved' : 'Save idea'}>
+                  <Bookmark size={20} color={saved ? BRAND.honey : '#FFFFFF'} fill={saved ? BRAND.honey : 'transparent'} strokeWidth={2} />
+                </PressableScale>
               </View>
               <View style={{ marginTop: space.sm }}><Credit image={cover} color="rgba(255,255,255,0.5)" /></View>
             </View>
@@ -246,6 +280,10 @@ export function IdeaArticle({ idea }: { idea: Idea }) {
           </View>
 
           <View style={styles.actions}>
+            <PressableScale onPress={toggleLike} style={[styles.actionBtn, { backgroundColor: colors.card, borderColor: liked ? '#FF3B5C' : colors.border }]} accessibilityRole="button" accessibilityState={{ selected: liked }} accessibilityLabel={liked ? `Liked, ${likes} likes` : `Like idea, ${likes} likes`}>
+              <Heart size={18} color={liked ? '#FF3B5C' : ink} fill={liked ? '#FF3B5C' : 'transparent'} strokeWidth={2} />
+              <Text style={[type.callout, { color: ink }]}>{likes > 0 ? fmtCount(likes) : 'Like'}</Text>
+            </PressableScale>
             <PressableScale onPress={toggleSave} style={[styles.actionBtn, { backgroundColor: saved ? BRAND.honey : colors.card, borderColor: saved ? BRAND.honey : colors.border }]} accessibilityRole="button" accessibilityLabel={saved ? 'Saved' : 'Save idea'}>
               <Bookmark size={18} color={saved ? BRAND.onHoney : ink} fill={saved ? BRAND.onHoney : 'transparent'} strokeWidth={2} />
               <Text style={[type.callout, { color: saved ? BRAND.onHoney : ink }]}>{saved ? 'Saved' : 'Save'}</Text>
@@ -291,6 +329,7 @@ const styles = StyleSheet.create({
   credit: { fontSize: 10.5, lineHeight: 14 },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.pill },
   heroText: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: space.xl },
+  heroIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', marginLeft: space.xs },
   heroFoot: { flexDirection: 'row', alignItems: 'center', marginTop: space.md },
   articleTitle: { fontFamily: fonts.serifBold, fontSize: 32, lineHeight: 38, letterSpacing: -0.6 },
   article: { paddingHorizontal: space.xl, paddingTop: space.xl },

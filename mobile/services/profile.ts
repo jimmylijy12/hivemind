@@ -354,7 +354,7 @@ export async function deleteUserData(token: string | null, userId: string): Prom
   const client = db(token);
   const tables = [
     'comments', 'likes', 'bookmarks', 'user_responses', 'card_history',
-    'user_interests', 'streak_days', 'feedback', 'profiles',
+    'user_interests', 'streak_days', 'feedback', 'idea_saves', 'idea_likes', 'profiles',
   ];
   for (const table of tables) {
     try {
