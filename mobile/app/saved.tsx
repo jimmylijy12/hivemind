@@ -97,6 +97,8 @@ export default function SavedScreen() {
             style={styles.overlayBackBtn}
             onPress={() => setOpenIndex(null)}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Back to saved"
           >
             <ArrowLeft size={20} color="#FFFFFF" strokeWidth={2.2} />
           </TouchableOpacity>
@@ -115,7 +117,7 @@ export default function SavedScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn} activeOpacity={0.7}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Back">
           <ChevronLeft size={24} color={colors.text} strokeWidth={2} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>Saved</Text>
@@ -124,7 +126,7 @@ export default function SavedScreen() {
 
       <View style={styles.segment}>
         {(['ideas', 'stories'] as const).map((k) => (
-          <TouchableOpacity key={k} onPress={() => setTab(k)} style={[styles.segBtn, { backgroundColor: tab === k ? BRAND.honey : 'transparent', borderColor: colors.border }]} activeOpacity={0.8}>
+          <TouchableOpacity key={k} onPress={() => setTab(k)} style={[styles.segBtn, { backgroundColor: tab === k ? BRAND.honey : 'transparent', borderColor: colors.border }]} activeOpacity={0.8} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
             <Text style={[styles.segText, { color: tab === k ? BRAND.onHoney : colors.text }]}>
               {k === 'ideas' ? `Ideas (${ideas.length})` : `Stories (${cards.length})`}
             </Text>
@@ -144,7 +146,7 @@ export default function SavedScreen() {
             keyExtractor={(i) => i.id}
             contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20, gap: 10 }}
             renderItem={({ item }) => (
-              <TouchableOpacity onPress={() => router.push({ pathname: '/idea', params: { id: item.id } })} activeOpacity={0.85} style={[styles.ideaRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <TouchableOpacity onPress={() => router.push({ pathname: '/idea', params: { id: item.id } })} activeOpacity={0.85} style={[styles.ideaRow, { backgroundColor: colors.card, borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel={`${IDEA_KIND_LABEL[item.kind]}: ${item.title}`}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.ideaKind, { color: colors.brand }]}>{IDEA_KIND_LABEL[item.kind].toUpperCase()}</Text>
                   <Text style={[styles.ideaTitle, { color: colors.text }]} numberOfLines={3}>{item.title}</Text>
@@ -178,6 +180,8 @@ export default function SavedScreen() {
               style={styles.cell}
               onPress={() => setOpenIndex(index)}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={item.headline}
             >
               <Thumb uri={item.image_url} category={item.category} recyclingKey={item.id} style={styles.thumb} />
             </TouchableOpacity>
