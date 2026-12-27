@@ -103,7 +103,7 @@ NON_NEWS = re.compile(
     # buying guides and numbered tips lists.
     r"|\breview: |\b\d+% off\b|\$\d+ off\b|\d+ percent off\b|\btech deals\b"
     r"|^\d+ best |^the best .{0,40}(deals|gifts|to buy)|\bbest .{0,40}\(20\d\d\)"
-    r"|^\d+ (ways|tips|things|reasons|downsides|tricks)\b", re.I)
+    r"|^\d+ (ways|tips|things|reasons|downsides|tricks)\b|^save \$\d|^the \d+ (top|best)\b", re.I)
 NON_NEWS_URL = re.compile(r"/(sponsored|partner-content|podcasts?|betting|deals|coupons)/", re.I)
 
 # Focus since 2026-12-24: tech and AI news only (the app pairs news with "Ideas", see ideas.py).
