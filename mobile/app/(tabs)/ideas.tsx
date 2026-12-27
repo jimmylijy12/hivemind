@@ -68,6 +68,7 @@ export default function IdeasScreen() {
               style={[styles.chip, { backgroundColor: on ? BRAND.honey : chipBg }]}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
+              accessibilityLabel={`Show ${k === 'all' ? 'all ideas' : IDEA_KIND_LABEL[k]}`}
             >
               <Text style={[type.label, { color: on ? BRAND.onHoney : colors.text }]}>
                 {k === 'all' ? 'All' : IDEA_KIND_LABEL[k]}
