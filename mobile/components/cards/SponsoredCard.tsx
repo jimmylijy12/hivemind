@@ -20,7 +20,7 @@ function SponsoredCard({ card }: { card: SponsoredCardType }) {
     const url = card.cta_url;
     if (!url) return;
     if (url === 'share:') {
-      Share.share({ message: 'I’m calling the news on HiveMind. Think you can do better? https://www.hivemindnews.xyz' }).catch(() => {});
+      Share.share({ message: 'I’ve been reading tech news and the stories behind it on HiveMind. Two minutes each: https://www.hivemindnews.xyz' }).catch(() => {});
     } else if (url.startsWith('/')) {
       router.push(url as any);
     } else {

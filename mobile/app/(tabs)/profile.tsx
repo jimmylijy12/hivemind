@@ -475,7 +475,7 @@ export default function ProfileScreen() {
             <ChevronRight size={18} color={isDark ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.5)'} strokeWidth={1.8} />
           </TouchableOpacity>
         )}
-        <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, marginBottom: 28 }]}>
           {[
             { Icon: Bookmark, label: 'Saved', onPress: () => router.push('/saved') },
             { Icon: Clock, label: 'History', onPress: () => router.push('/history') },

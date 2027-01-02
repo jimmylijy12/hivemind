@@ -67,7 +67,7 @@ function AskMock() {
   const { colors, isDark } = useTheme();
   return (
     <View style={[styles.mock, { backgroundColor: colors.card, borderColor: colors.border, alignItems: 'stretch' }]}>
-      <Text style={[type.overline, { color: colors.muted }]}>Fed holds rates steady</Text>
+      <Text style={[type.overline, { color: colors.muted }]}>Nvidia unveils its next AI chip</Text>
       <View style={[styles.bubble, styles.mine, { backgroundColor: colors.text }]}>
         <Text style={[type.bodySm, { color: colors.bg }]}>Why does this matter for me?</Text>
       </View>
@@ -77,11 +77,11 @@ function AskMock() {
           <Text style={[type.label, { color: colors.brand }]}>HiveMind</Text>
         </View>
         <Text style={[type.bodySm, { color: colors.text }]}>
-          Rates staying put means loan and mortgage costs won’t rise for now. Savings accounts keep paying about the same.
+          It’s a chip for data centres, not for your PC. Faster chips there can make the AI apps you use quicker and cheaper to run.
         </Text>
       </View>
       <View style={[styles.bubble, styles.mine, { backgroundColor: colors.text }]}>
-        <Text style={[type.bodySm, { color: colors.bg }]}>When could they cut?</Text>
+        <Text style={[type.bodySm, { color: colors.bg }]}>Who buys these chips?</Text>
       </View>
     </View>
   );
